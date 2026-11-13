@@ -9,6 +9,7 @@ snap    = { enabled = false, priority = 3 }
 # Their matches still appear as hints and in `uni search`.
 aur     = { enabled = false, priority = 4 }   # helper: "paru" or "yay"; default: first installed
 nix     = { enabled = false, priority = 5 }   # optional: channel = "nixos-25.05" (default nixpkgs-unstable)
+appimage = { enabled = false, priority = 7 } # AppImageHub catalogue, installed to ~/Applications
 # Windows: winget is the native manager there. choco and scoop are off unless you enable them.
 choco   = { enabled = false, priority = 6 }
 scoop   = { enabled = false, priority = 6 }

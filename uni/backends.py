@@ -621,10 +621,50 @@ class ScoopBackend(Backend):
         return [Step(["scoop", "uninstall", c.ref]) for c in cands]
 
 
+class AppImageBackend(Backend):
+    """AppImages: catalogue from AppImageHub, files in ~/Applications (see appimage.py)."""
+
+    id = "appimage"
+    binary = "python3"
+    native = False
+    needs_root = False
+
+    def _items(self):
+        from .appimage import AppImageError, feed
+        from .config import cache_dir
+
+        try:
+            return feed(cache_dir(), self.options.get("cache_hours", 24))
+        except AppImageError as exc:
+            raise BackendError(self.id, str(exc)) from exc
+
+    def _cands(self, rows) -> list[Candidate]:
+        return [Candidate(self.id, r["name"], "", r["description"]) for r in rows]
+
+    def query(self, name):
+        return self._cands([r for r in self._items() if r["name"].lower() == name.lower() and r["github"]])
+
+    def search(self, term):
+        from .appimage import search
+
+        return self._cands(search(self._items(), term))
+
+    def installed(self, ref):
+        from .appimage import installed_path
+
+        return installed_path(ref).exists()
+
+    def install(self, cands, yes):
+        return [Step([sys.executable, "-m", "uni.appimage", "install", c.ref]) for c in cands]
+
+    def remove(self, cands, yes, flags=frozenset()):
+        return [Step([sys.executable, "-m", "uni.appimage", "remove", c.ref]) for c in cands]
+
+
 REGISTRY: dict[str, type[Backend]] = {
     cls.id: cls
     for cls in (PacmanBackend, AptBackend, DnfBackend, ZypperBackend, FlatpakBackend, SnapBackend,
-                NixBackend, AurBackend, ParuBackend, YayBackend, WingetBackend, ChocoBackend, ScoopBackend)
+                NixBackend, AppImageBackend, AurBackend, ParuBackend, YayBackend, WingetBackend, ChocoBackend, ScoopBackend)
 }
 
 
