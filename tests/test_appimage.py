@@ -29,3 +29,24 @@ class AppImageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HierarchyTests(unittest.TestCase):
+    """AppImage in third place: used only when the sources above it have nothing, with no --from."""
+
+    def ctx(self):
+        from tests.test_uni import FakeBackend, make_ctx
+        from uni.model import Candidate
+        sources = {"native": {"enabled": True, "priority": 1}, "flatpak": {"enabled": True, "priority": 2},
+                   "appimage": {"enabled": True, "priority": 3}}
+        mk = lambda sid, names: FakeBackend(sid, {n: [Candidate(sid, n)] for n in names})
+        return make_ctx({"pacman": mk("pacman", ["vim"]), "flatpak": mk("flatpak", ["gimp"]),
+                         "appimage": mk("appimage", ["vim", "gimp", "obsidian"])}, sources=sources)
+
+    def test_falls_through_in_order(self):
+        from uni import resolver
+        ctx = self.ctx()
+        self.assertEqual(resolver.resolve("vim", ctx).best.source, "pacman")
+        self.assertEqual(resolver.resolve("gimp", ctx).best.source, "flatpak")
+        r = resolver.resolve("obsidian", ctx)
+        self.assertEqual((r.best.source, r.tie), ("appimage", False))
