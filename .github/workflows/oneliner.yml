@@ -1,0 +1,14 @@
+name: Public one-liner
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Run the line from the README
+        shell: powershell
+        run: |
+          irm https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.ps1 | iex
+          uni --version; if ($LASTEXITCODE) { exit 1 }
+          sunstore scan; if ($LASTEXITCODE) { exit 1 }
