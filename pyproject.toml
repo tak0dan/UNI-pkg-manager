@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "uni-pkg"
-version = "0.3.0"
+version = "0.4.0"
 license = "GPL-3.0-or-later"
 description = "Unified wrapper for native package managers, with a name resolver and source hierarchy."
 requires-python = ">=3.11"
@@ -15,7 +15,8 @@ uni = "uni.cli:main"
 sunstore = "uni.cli:main"
 
 [tool.setuptools]
-packages = ["uni", "uni.data"]
+packages = ["uni", "uni.data", "uni.engine", "uni.engine.data"]
 
 [tool.setuptools.package-data]
 "uni.data" = ["*.toml"]
+"uni.engine.data" = ["*.json"]

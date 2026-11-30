@@ -1,13 +1,13 @@
 # Maintainer: tak0dan
 pkgname=uni-pkg-git
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=1
-pkgdesc="Unified wrapper for native package managers, with a name resolver and source hierarchy"
+pkgdesc="UNI: one engine for native package managers and extra sources, with a catalogue, add-ons, widgets and a terminal store"
 arch=('any')
-license=('GPL-3.0-or-later')
 url="https://github.com/tak0dan/UNI-pkg-manager"
-depends=('python' 'python-rapidfuzz' 'python-textual' 'python-rich')
-makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+license=('GPL-3.0-or-later')
+depends=('python' 'python-rapidfuzz' 'python-textual' 'python-rich' 'polkit' 'libarchive')
+makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 provides=('uni-pkg')
 conflicts=('uni-pkg')
 source=("$pkgname::git+$url")
@@ -26,7 +26,12 @@ build() {
 package() {
   cd "$pkgname"
   python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm755 uni/engine/helper.py "$pkgdir/usr/lib/uni/sunstore-helper"
+  install -Dm644 packaging/io.github.tak0dan.uni.packages.policy \
+    "$pkgdir/usr/share/polkit-1/actions/io.github.tak0dan.uni.packages.policy"
+  install -Dm644 packaging/uni-catalog.service "$pkgdir/usr/lib/systemd/user/uni-catalog.service"
+  install -Dm644 packaging/uni-catalog.timer "$pkgdir/usr/lib/systemd/user/uni-catalog.timer"
+  ln -sf uni "$pkgdir/usr/bin/sunstore"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
-  install -Dm644 UNI_DESIGN.md "$pkgdir/usr/share/doc/$pkgname/UNI_DESIGN.md"
 }

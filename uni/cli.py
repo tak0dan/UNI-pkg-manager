@@ -354,7 +354,9 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if argv and argv[0] in ("-h", "--help", "help"):
         from . import commands
 
-        print(f"{USAGE}\n\n{commands.HELP}")
+        from .engine import cli as engine_cli
+
+        print(f"{USAGE}\n\n{commands.HELP}\n\n{engine_cli.__doc__.strip()}")
         return EXIT_OK
     if argv and argv[0] in ("-V", "--version"):
         print(f"uni {__version__}")
@@ -393,6 +395,10 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     # uni's own maintenance commands. `uni apt update` and `uni -Syu` never reach this.
     if syntax == "uni" and argv:
         from . import commands
+        from .engine import cli as engine_cli
+
+        if argv[0] in engine_cli.NAMES:
+            return engine_cli.main(argv)
 
         if argv[0] in commands.NAMES:
             return commands.main(argv, cfg, ctx, Path(config_path) if config_path else None, "uni")

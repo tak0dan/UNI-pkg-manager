@@ -1,0 +1,9 @@
+[Unit]
+Description=UNI catalog refresh (checks the 5 h active / 36 h total policy)
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/uni catalog tick
+Nice=19
+IOSchedulingClass=idle
