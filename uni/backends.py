@@ -69,6 +69,11 @@ def resolve_argv(argv: list[str]) -> list[str]:
     return [found, *argv[1:]] if found else argv
 
 
+def _no_window() -> dict:
+    """Under a windowed program (Sunshine Store) each query would otherwise flash a console."""
+    return {"creationflags": 0x08000000} if sys.platform == "win32" else {}
+
+
 def run(argv: list[str], timeout: int = 60) -> tuple[int, str]:
     """Run a query command with C locale so parsing is predictable."""
     # WSL_UTF8 makes wsl.exe print UTF-8 instead of UTF-16.
@@ -77,7 +82,7 @@ def run(argv: list[str], timeout: int = 60) -> tuple[int, str]:
     try:
         proc = subprocess.run(
             resolve_argv(argv), capture_output=True, text=True, encoding="utf-8", errors="replace",
-            stdin=subprocess.DEVNULL, timeout=timeout, env=env, check=False
+            stdin=subprocess.DEVNULL, timeout=timeout, env=env, check=False, **_no_window()
         )
         rc, out = proc.returncode, proc.stdout
     except (OSError, subprocess.TimeoutExpired):
@@ -581,8 +586,10 @@ class WingetBackend(Backend):
     needs_root = False
     platforms = ("win32",)
 
+    source_name = "winget"  # winget's own repository; "msstore" is the Microsoft Store
+
     def _rows(self, term: str) -> list[dict]:
-        _, out = run(["winget", "search", term, "--accept-source-agreements"])
+        _, out = run(["winget", "search", term, "--source", self.source_name, "--accept-source-agreements"])
         return _parse_winget_table(out)
 
     def query(self, name):
@@ -602,13 +609,21 @@ class WingetBackend(Backend):
     def install(self, cands, yes):
         steps = []
         for c in cands:
-            steps.append(Step(["winget", "install", "--id", c.ref, "--exact", "--silent",
+            steps.append(Step(["winget", "install", "--id", c.ref, "--exact", "--source", self.source_name, "--silent",
                                "--accept-package-agreements", "--accept-source-agreements"],
                               ok_codes=WINGET_NOTHING_TO_DO))
         return steps
 
     def remove(self, cands, yes, flags=frozenset()):
         return [Step(["winget", "uninstall", "--id", c.ref, "--exact", "--silent"]) for c in cands]
+
+
+class MsStoreBackend(WingetBackend):
+    """The Microsoft Store, reached through winget's `msstore` source. Ids look like 9NKSQGP7F2NH."""
+
+    id = "msstore"
+    native = False
+    source_name = "msstore"
 
 
 def _parse_choco_limit_output(out: str) -> list[tuple[str, str]]:
@@ -730,7 +745,7 @@ class AppImageBackend(Backend):
 REGISTRY: dict[str, type[Backend]] = {
     cls.id: cls
     for cls in (PacmanBackend, AptBackend, DnfBackend, ZypperBackend, FlatpakBackend, SnapBackend,
-                NixBackend, AppImageBackend, AurBackend, ParuBackend, YayBackend, WingetBackend, ChocoBackend, ScoopBackend)
+                NixBackend, AppImageBackend, AurBackend, ParuBackend, YayBackend, WingetBackend, MsStoreBackend, ChocoBackend, ScoopBackend)
 }
 
 

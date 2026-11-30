@@ -10,7 +10,7 @@ import shutil
 
 from .backends import NIX_FLAGS, WINGET_NOTHING_TO_DO, Backend, Step
 
-ORDER = ("pacman", "apt", "dnf", "zypper", "aur", "winget", "choco", "scoop", "flatpak", "snap", "nix")
+ORDER = ("pacman", "apt", "dnf", "zypper", "aur", "winget", "msstore", "choco", "scoop", "flatpak", "snap", "nix")
 WINGET_AGREE = ["--accept-package-agreements", "--accept-source-agreements"]
 
 
@@ -41,8 +41,9 @@ def sections(available: dict[str, Backend], yes: bool = False, only: list[str] |
             steps = [backend.step(["flatpak", "update", *y("-y")], windows, interactive=not yes)]
         elif sid == "snap":
             steps = [backend.step(["snap", "refresh"], True)]
-        elif sid == "winget":
-            steps = [Step(["winget", "upgrade", "--all", *y("--silent"), *WINGET_AGREE],
+        elif sid in ("winget", "msstore"):
+            # One run per winget source, so Microsoft Store apps are updated and reported on their own.
+            steps = [Step(["winget", "upgrade", "--all", "--source", sid, *y("--silent"), *WINGET_AGREE],
                           ok_codes=WINGET_NOTHING_TO_DO)]
         elif sid == "choco":
             steps = [Step(["choco", "upgrade", "all", *y("-y")], interactive=not yes)]

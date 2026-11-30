@@ -31,7 +31,7 @@ class ConfigFileTests(Tmp):
         self.assertIn("# Lower priority number = preferred", text)
         self.assertIn('# helper: "paru" or "yay"', text)
         self.assertFalse(config.load(self.cfg_path)["sources"]["flatpak"]["enabled"])
-        self.assertEqual(config.load(self.cfg_path)["sources"]["flatpak"]["priority"], 2)
+        self.assertEqual(config.load(self.cfg_path)["sources"]["flatpak"]["priority"], 3)
 
     def test_new_entry_can_go_on_top(self):
         configfile.set_source("winget", enabled=True, priority=1, path=self.cfg_path, top=True)
@@ -48,6 +48,19 @@ class ConfigFileTests(Tmp):
         self.assertFalse(config.load(self.cfg_path)["safety"]["snapper"])
 
 
+class MsStoreTests(unittest.TestCase):
+    def test_ranked_after_winget_and_before_flatpak(self):
+        cfg = copy.deepcopy(config.DEFAULTS)
+        ctx = resolver.Context(cfg, {}, "winget", resolver.PackageDB(), None)
+        self.assertLess(ctx.priority("winget"), ctx.priority("msstore"))
+        self.assertLess(ctx.priority("msstore"), ctx.priority("flatpak"))
+
+    def test_each_backend_stays_in_its_own_winget_source(self):
+        for cls, name in ((backends.WingetBackend, "winget"), (backends.MsStoreBackend, "msstore")):
+            argv = cls().install([Candidate(cls.id, "X.Y")], True)[0].argv
+            self.assertEqual(argv[argv.index("--source") + 1], name)
+
+
 class WindowsScanTests(Tmp):
     def test_windows_scan_puts_winget_first(self):
         result = scan.Scan(True, "Windows 11", "winget", ["winget", "scoop"])
@@ -56,6 +69,8 @@ class WindowsScanTests(Tmp):
         self.assertEqual(list(sources)[0], "winget")
         self.assertEqual(sources["winget"], {"enabled": True, "priority": 1})
         self.assertEqual((sources["scoop"]["enabled"], sources["scoop"]["priority"]), (True, 2))
+        # the order the scan writes: winget, msstore, then the rest
+        self.assertEqual(scan.WINDOWS_PROVIDERS[:2], ("winget", "msstore"))
 
     def test_winget_leads_even_when_missing(self):
         scan.apply(scan.Scan(True, "Windows 10", "choco", ["choco"]), self.cfg_path)
@@ -130,10 +145,12 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(found[0][1][0].argv, ["pacman", "-Syu", "--noconfirm"])
 
     def test_windows_managers(self):
-        available = {"winget": backends.WingetBackend(), "scoop": backends.ScoopBackend()}
+        available = {"winget": backends.WingetBackend(), "msstore": backends.MsStoreBackend(),
+                     "scoop": backends.ScoopBackend()}
         with mock.patch("shutil.which", return_value=None):
             found = update.sections(available, yes=True)
-        self.assertEqual([s for s, _ in found], ["winget", "scoop"])
+        self.assertEqual([s for s, _ in found], ["winget", "msstore", "scoop"])
+        self.assertEqual(found[1][1][0].argv[:5], ["winget", "upgrade", "--all", "--source", "msstore"])
         self.assertIn("--all", found[0][1][0].argv)
 
     def test_one_failure_does_not_stop_the_rest(self):
@@ -315,7 +332,7 @@ class MenuTests(Tmp):
         screen = Keys("down", "enter", "esc")
         menu.Menu(screen, self.cfg_path).page_priority()
         sources = config.load(self.cfg_path)["sources"]
-        self.assertEqual((sources["flatpak"]["priority"], sources["native"]["priority"]), (1, 2))
+        self.assertEqual((sources["msstore"]["priority"], sources["native"]["priority"]), (1, 2))
 
     def test_declining_enable_changes_nothing(self):
         before = self.cfg_path.read_text()

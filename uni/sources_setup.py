@@ -14,7 +14,7 @@ from . import backends, bootstrap
 from .backends import Step
 
 TOGGLES_LINUX = ("flatpak", "snap", "aur", "nix", "appimage")
-TOGGLES_WINDOWS = ("winget", "choco", "scoop", "flatpak", "snap")
+TOGGLES_WINDOWS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap")
 
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 NIX_INSTALLER = "https://nixos.org/nix/install"
@@ -52,6 +52,8 @@ def installed(source: str, which=shutil.which) -> bool:
     """Whether the tool behind a source is already on the machine."""
     if source == "appimage":
         return sys.platform != "win32"
+    if source == "msstore":
+        return sys.platform == "win32" and which("winget") is not None
     if sys.platform == "win32" and source in ("flatpak", "snap"):
         return which("wsl") is not None and backends.run(["wsl", "-e", "which", source], timeout=20)[0] == 0
     if source == "aur":
@@ -101,6 +103,8 @@ def recipe(source: str, which=shutil.which) -> Setup:
         return Setup(source, steps, [f"{source} is already installed."])
 
     if sys.platform == "win32":
+        if source == "msstore":
+            return Setup(source, notes=["The Microsoft Store is reached through winget. Install winget first."], manual=True)
         if source in ("flatpak", "snap"):
             return _wsl_recipe(source, which)
         present = {m for m in bootstrap.WINDOWS_TARGETS if which(m)}

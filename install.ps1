@@ -12,7 +12,7 @@
     $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 
-    $ref = if ($env:UNI_REF) { $env:UNI_REF } else { 'v0.2.0' }
+    $ref = if ($env:UNI_REF) { $env:UNI_REF } else { 'v0.3.0' }
     $package = "https://github.com/tak0dan/UNI-pkg-manager/archive/$ref.zip"
     if ($env:UNI_SOURCE) { $package = $env:UNI_SOURCE }
     $root = Join-Path $env:LOCALAPPDATA 'uni'

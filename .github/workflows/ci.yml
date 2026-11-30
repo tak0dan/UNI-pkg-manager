@@ -54,6 +54,10 @@ jobs:
           uni queue add remove sharkdp.hyperfine --from winget; if ($LASTEXITCODE) { exit 1 }
           uni queue run -y; if ($LASTEXITCODE) { exit 1 }
           uni migrate --dry-run; if ($LASTEXITCODE) { exit 1 }
+          # The Microsoft Store source: reported, but a runner may not be allowed to reach the Store.
+          sunstore search whatsapp --from msstore; Write-Host "msstore search exit: $LASTEXITCODE"
+          uni update msstore --dry-run; Write-Host "msstore update plan exit: $LASTEXITCODE"
+          exit 0
       - name: Unit tests on Windows
         run: |
           pip install . pytest

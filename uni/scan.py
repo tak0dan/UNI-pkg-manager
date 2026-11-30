@@ -10,7 +10,8 @@ from pathlib import Path
 from . import backends, config, configfile, detect
 
 # Order of the providers on Windows: winget is always first.
-WINDOWS_PROVIDERS = ("winget", "choco", "scoop", "flatpak", "snap")
+# winget first, then the Microsoft Store; both come before anything that runs through WSL.
+WINDOWS_PROVIDERS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap")
 LINUX_PROVIDERS = ("pacman", "apt", "dnf", "zypper", "flatpak", "aur", "snap", "nix", "appimage")
 
 

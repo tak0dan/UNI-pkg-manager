@@ -3,16 +3,17 @@
 [sources]
 # Lower priority number = preferred. "native" is your distro's own manager.
 native  = { enabled = true,  priority = 1 }
-flatpak = { enabled = true,  priority = 2 }
-snap    = { enabled = false, priority = 3 }
+# Windows: winget is the native manager. The Microsoft Store comes right after it.
+msstore = { enabled = true,  priority = 2 }
+flatpak = { enabled = true,  priority = 3 }
+snap    = { enabled = false, priority = 4 }
 # AUR and snap are off by default: they are never picked automatically.
 # Their matches still appear as hints and in `uni search`.
-aur     = { enabled = false, priority = 4 }   # helper: "paru" or "yay"; default: first installed
-nix     = { enabled = false, priority = 5 }   # optional: channel = "nixos-25.05" (default nixpkgs-unstable)
-appimage = { enabled = false, priority = 7 } # AppImageHub catalogue, installed to ~/Applications
-# Windows: winget is the native manager there. choco and scoop are off unless you enable them.
-choco   = { enabled = false, priority = 6 }
-scoop   = { enabled = false, priority = 6 }
+aur     = { enabled = false, priority = 5 }   # helper: "paru" or "yay"; default: first installed
+nix     = { enabled = false, priority = 6 }   # optional: channel = "nixos-25.05" (default nixpkgs-unstable)
+choco   = { enabled = false, priority = 7 }
+scoop   = { enabled = false, priority = 7 }
+appimage = { enabled = false, priority = 8 } # AppImageHub catalogue, installed to ~/Applications
 
 [pins]
 # Prefer one source for a specific name, e.g. discord = "flatpak"

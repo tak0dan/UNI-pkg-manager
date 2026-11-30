@@ -14,6 +14,7 @@ from .transaction import execute
 
 DESCRIPTIONS = {
     "winget": "winget (Windows Package Manager)",
+    "msstore": "Microsoft Store",
     "choco": "Chocolatey",
     "scoop": "Scoop",
     "flatpak": "Flatpak + Flathub",

@@ -14,13 +14,15 @@ MODES = ("translate", "route")
 DEFAULTS: dict = {
     "sources": {
         "native": {"enabled": True, "priority": 1},
-        "flatpak": {"enabled": True, "priority": 2},
-        "snap": {"enabled": False, "priority": 3},
-        "nix": {"enabled": False, "priority": 5},
-        "appimage": {"enabled": False, "priority": 7},
-        "choco": {"enabled": False, "priority": 6},
-        "scoop": {"enabled": False, "priority": 6},
-        "aur": {"enabled": False, "priority": 4},
+        # msstore only exists on Windows, where it ranks right after winget and before flatpak
+        "msstore": {"enabled": True, "priority": 2},
+        "flatpak": {"enabled": True, "priority": 3},
+        "snap": {"enabled": False, "priority": 4},
+        "aur": {"enabled": False, "priority": 5},
+        "nix": {"enabled": False, "priority": 6},
+        "choco": {"enabled": False, "priority": 7},
+        "scoop": {"enabled": False, "priority": 7},
+        "appimage": {"enabled": False, "priority": 8},
     },
     "pins": {},
     "syntax": {"mode": "translate", "route": [], "notice": True},

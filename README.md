@@ -75,6 +75,7 @@ existing copy: close the program first and back up anything you cannot lose.
 Implemented:
 
 - Backends: pacman, AUR (via paru/yay), apt, dnf, zypper, flatpak, snap, nix, AppImage, winget,
+  the Microsoft Store (winget's msstore source; ranked after winget and before Flatpak),
   Chocolatey, Scoop.
 - uni's own syntax: `install`, `remove`, `search`, `detect`, `log`. Foreign syntaxes: apt,
   dnf, pacman, zypper, flatpak. Unified ops translate; anything else passes straight through.
@@ -182,6 +183,10 @@ kind = "fork"   # or "renamed"
   `flatpak install discord` on Arch installs the pacman package, and prints the notice.
 - **Route**: a syntax in `route = [...]` only searches its own source, still with uni's
   resolver. `uni --as flatpak install x` in route mode only looks at flatpak.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
 
 ## Development
 
