@@ -6,7 +6,8 @@ package over the existing program hands it to the package manager, so updates wo
 
 Rules that keep this safe:
 - Nothing is uninstalled.
-- Only exact name matches are selected by default. Anything uncertain is listed, not touched.
+- Only exact winget name matches are selected by default. Anything uncertain is listed, not
+  touched; a Chocolatey or Scoop id match is offered in the menu but never ticked for you.
 - Drivers, runtimes and other system components are skipped.
 - A plan can be exported to a file, reviewed or edited, and applied later or on another PC.
 """
@@ -30,11 +31,14 @@ MANAGED = "managed"      # winget already tracks it: reinstalled only with --rei
 AMBIGUOUS = "ambiguous"  # several packages fit: the user must choose
 UNMATCHED = "unmatched"  # no package found
 SYSTEM = "system"        # driver, runtime or Windows component: left alone
+REVIEW = "review"        # same package id in Chocolatey or Scoop: offered, never selected for you
 
 _SYSTEM = re.compile(
     r"redistributable|\bruntime\b|\bdriver|\bupdate for\b|\bhotfix\b|\bkb\d{6,}|\.net\b|"
     r"windows (sdk|software development|kit)|\bwebview2\b|visual c\+\+|chipset|firmware|realtek|"
-    r"nvidia (graphics|physx|hd audio|frameview)|amd (software|chipset)|intel\(r\)", re.I)
+    r"nvidia (graphics|physx|hd audio|frameview)|amd (software|chipset)|intel\(r\)|"
+    r"^iis\b|^vs_|^microsoft (windows|sql server|system clr)|visual studio (installer|tools for)|"
+    r"sql server .*(management objects|localdb|clr types)|extensions for sql server|maintenance service", re.I)
 
 
 @dataclass
@@ -79,6 +83,19 @@ def _winget_matches(name: str, run) -> list[str]:
             if normalize(r.get("Name", "")) == want and "…" not in r["Id"]]
 
 
+def _by_locale(name: str, ids: list[str]) -> list[str]:
+    """Language editions share one display name: keep the base package or the installed language."""
+    base = next((i for i in ids if all(o == i or o.startswith(i + ".") for o in ids)), None)
+    if len(ids) < 2 or base is None:
+        return ids
+    found = re.search(r"\b([a-z]{2}-[A-Z]{2})\b", name)
+    if found is None or found.group(1) == "en-US":
+        return [base]
+    localized = f"{base}.{found.group(1)}".lower()
+    exact = [i for i in ids if i.lower() == localized]
+    return exact or ids
+
+
 def _fallback_matches(name: str, others: dict, run) -> tuple[str, str] | None:
     """An exact package id in Chocolatey or Scoop, for programs winget does not have."""
     slug = normalize(name)
@@ -112,7 +129,7 @@ def scan(run=backends.run, others: dict | None = None,
             items.append(Item(name, ident, version, UNMATCHED))
         else:
             progress(f"[{i}/{len(rows)}] looking for {name}")
-            found = _winget_matches(name, run)
+            found = _by_locale(name, _winget_matches(name, run))
             if len(found) == 1:
                 items.append(Item(name, ident, version, MATCHED, "winget", found[0]))
             elif found:
@@ -120,7 +137,7 @@ def scan(run=backends.run, others: dict | None = None,
             else:
                 other = _fallback_matches(name, others or {}, run)
                 if other:
-                    items.append(Item(name, ident, version, MATCHED, *other))
+                    items.append(Item(name, ident, version, REVIEW, *other))
                 else:
                     items.append(Item(name, ident, version, UNMATCHED))
     return items
@@ -167,7 +184,7 @@ def load(path: Path) -> list[Item]:
 
 
 def summary(items: list[Item]) -> list[str]:
-    titles = [(MATCHED, "Ready to migrate"), (AMBIGUOUS, "Several packages fit (choose by hand)"),
+    titles = [(MATCHED, "Ready to migrate"), (REVIEW, "Check by hand (same id elsewhere, not selected)"), (AMBIGUOUS, "Several packages fit (choose by hand)"),
               (UNMATCHED, "No package found"), (MANAGED, "Already tracked by winget"),
               (SYSTEM, "System components (left alone)")]
     lines: list[str] = []
@@ -176,7 +193,7 @@ def summary(items: list[Item]) -> list[str]:
         if not group:
             continue
         lines.append(f"{title}: {len(group)}")
-        if status in (MATCHED, AMBIGUOUS, UNMATCHED):
+        if status in (MATCHED, REVIEW, AMBIGUOUS, UNMATCHED):
             for i in group:
                 extra = f"  ->  {i.provider} {i.package}" if i.package else \
                     (f"  ->  {i.options}" if i.options else "")

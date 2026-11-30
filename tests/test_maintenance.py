@@ -225,6 +225,28 @@ class MigrationTests(Tmp):
         self.assertEqual(items["Foo Editor"].status, "ambiguous")
         self.assertEqual(items["Nothing Like It"].status, "unmatched")
 
+    def test_fallback_matches_are_never_preselected(self):
+        class Choco:
+            def query(self, name):
+                return [name] if name == "nothing-like-it" else []
+
+        items = {i.name: i for i in migrate.scan(run=fake_run, others={"choco": Choco()})}
+        self.assertEqual((items["Nothing Like It"].status, items["Nothing Like It"].provider), ("review", "choco"))
+        self.assertNotIn("nothing-like-it", [i.package for i in migrate.select(list(items.values()), True)])
+
+    def test_windows_components_are_system(self):
+        for name in ("IIS 10.0 Express", "vs_CoreEditorFonts", "Microsoft SQL Server 2025 LocalDB",
+                     "Microsoft Visual Studio Installer", "Mozilla Maintenance Service"):
+            self.assertTrue(migrate._SYSTEM.search(name), name)
+        for name in ("Microsoft Visual Studio Code", "Mozilla Firefox (x64 en-US)", "VS Code"):
+            self.assertFalse(migrate._SYSTEM.search(name), name)
+
+    def test_language_editions(self):
+        ids = ["Mozilla.Firefox", "Mozilla.Firefox.de", "Mozilla.Firefox.en-GB"]
+        self.assertEqual(migrate._by_locale("Mozilla Firefox (x64 en-US)", ids), ["Mozilla.Firefox"])
+        self.assertEqual(migrate._by_locale("Mozilla Firefox (x64 en-GB)", ids), ["Mozilla.Firefox.en-GB"])
+        self.assertEqual(migrate._by_locale("Foo", ["A.Foo", "B.Foo"]), ["A.Foo", "B.Foo"])
+
     def test_only_exact_matches_are_selected(self):
         items = migrate.scan(run=fake_run)
         self.assertEqual([i.package for i in migrate.select(items)], ["7zip.7zip"])

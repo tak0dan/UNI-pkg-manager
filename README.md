@@ -65,7 +65,8 @@ Every command that changes the system is shown first. `--dry-run` only prints.
 WSL first (`wsl --install -d Ubuntu`, then restart), then `uni enable flatpak`. Graphical apps
 open through WSLg.
 
-**Migration** matches programs by exact name. Anything ambiguous is listed for you to decide;
+**Migration** matches programs by exact winget name. Anything uncertain (including Chocolatey or
+Scoop matches) is listed for you to decide;
 drivers and runtimes are never touched. Reinstalling runs the program's installer over the
 existing copy: close the program first and back up anything you cannot lose.
 
