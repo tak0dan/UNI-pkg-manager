@@ -484,18 +484,20 @@ class LivePacmanTests(unittest.TestCase):
 class TuiTests(unittest.TestCase):
     """Drive the Textual app headlessly. Steps are harmless `echo` commands."""
 
-    def _plan(self, resolutions, accept=None):
-        from uni.tui import Plan
+    def _plan(self, resolutions):
+        from uni import planner
+        from uni.tui import Job
 
         cfg = copy.deepcopy(config.DEFAULTS)
         cfg["safety"]["snapper"] = False  # no snapshots or sudo in headless tests
-        return Plan(
-            title="install test", cfg=cfg, label="install test",
-            resolutions=resolutions,
-            accept=accept or [False] * len(resolutions),
-            build=lambda chosen: [Step(["echo", c.ref]) for c in chosen],
-            notices=["Understood as: test"],
-        )
+
+        class Echo(FakeBackend):
+            def install(self, cands, yes):
+                return [Step(["echo", c.ref]) for c in cands]
+
+        ctx = make_ctx({"pacman": Echo("pacman")})
+        intent = Intent("install", terms=[r.term for r in resolutions])
+        return Job(draft=planner.Draft(intent, resolutions), ctx=ctx, cfg=cfg)
 
     def _drive(self, plan, keys):
         import asyncio

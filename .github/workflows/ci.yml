@@ -1,0 +1,54 @@
+name: CI
+on:
+  push:
+    branches: [main, 'dev/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install . pytest
+      - run: pytest -q
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: One-line installer, as a user runs it
+        shell: powershell
+        run: |
+          $env:UNI_SOURCE = "$PWD"
+          Get-Content -Raw .\install.ps1 | Invoke-Expression
+      - name: Both command names work, winget is on top
+        shell: powershell
+        run: |
+          $env:Path += ";$env:LOCALAPPDATA\uni\bin"
+          uni --version; if ($LASTEXITCODE) { exit 1 }
+          sunstore --version; if ($LASTEXITCODE) { exit 1 }
+          uni detect; if ($LASTEXITCODE) { exit 1 }
+          $config = Get-Content -Raw "$HOME\.config\uni\config.toml"
+          if ($config -notmatch '(?m)^\[sources\]\r?\nwinget\s+= \{ enabled = (true|false), priority = 1 \}') { Write-Host $config; exit 1 }
+      - name: Real search, plan, update plan and migration scan
+        shell: powershell
+        continue-on-error: false
+        run: |
+          $env:Path += ";$env:LOCALAPPDATA\uni\bin"
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Write-Host '::warning::winget is not on this runner; live winget checks skipped'; exit 0 }
+          sunstore search 7zip --from winget; if ($LASTEXITCODE) { exit 1 }
+          uni install 7zip.7zip --from winget --dry-run; if ($LASTEXITCODE) { exit 1 }
+          uni update --dry-run; if ($LASTEXITCODE) { exit 1 }
+          uni queue add install 7zip.7zip --from winget; if ($LASTEXITCODE) { exit 1 }
+          uni queue run -y; if ($LASTEXITCODE) { exit 1 }
+          winget list --id 7zip.7zip --exact --accept-source-agreements; if ($LASTEXITCODE) { exit 1 }
+          uni migrate --dry-run; if ($LASTEXITCODE) { exit 1 }
+      - name: Unit tests on Windows
+        run: |
+          pip install . pytest
+          pytest -q tests/test_maintenance.py

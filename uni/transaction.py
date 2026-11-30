@@ -22,7 +22,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from .backends import Step
+from .backends import Step, resolve_argv
 
 
 class UnsafeCommand(Exception):
@@ -105,7 +105,12 @@ def execute(steps: list[Step], cfg: dict, dry_run: bool, label: str, echo=print)
     rc = 0
     for step in steps:
         for attempt in _attempts(step):
-            rc = subprocess.run(_with_sudo(attempt.argv, attempt.root, sudo), check=False).returncode
+            try:
+                rc = subprocess.run(resolve_argv(_with_sudo(attempt.argv, attempt.root, sudo)),
+                                    check=False).returncode
+            except OSError as exc:
+                echo(f"error: cannot start {attempt.argv[0]}: {exc}")
+                rc = 127
             if rc == 0:
                 break
         if rc:
@@ -127,7 +132,7 @@ async def _capture(argv: list[str]) -> tuple[int, str]:
 
 async def _stream(argv: list[str], emit: Callable[[str], None]) -> int:
     proc = await asyncio.create_subprocess_exec(
-        *argv, stdin=asyncio.subprocess.DEVNULL,
+        *resolve_argv(argv), stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
     )
     assert proc.stdout is not None

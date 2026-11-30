@@ -1,6 +1,6 @@
 # Maintainer: tak0dan
 pkgname=uni-pkg-git
-pkgver=r3.764a3ee
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Unified wrapper for native package managers, with a name resolver and source hierarchy"
 arch=('any')

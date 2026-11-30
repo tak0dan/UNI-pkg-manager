@@ -13,6 +13,13 @@ Design notes: [UNI_DESIGN.md](UNI_DESIGN.md).
 
 ## Install
 
+**Windows 10 / 11**: one line in PowerShell. It installs Python if needed, adds the `uni` and
+`sunstore` commands, and ranks **winget** first.
+
+```powershell
+irm https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.ps1 | iex
+```
+
 **Arch Linux** (and derivatives such as Garuda, EndeavourOS, Manjaro): one line, builds and installs a pacman package.
 
 ```sh
@@ -33,11 +40,41 @@ uni detect
 
 Uninstall: `sudo pacman -R uni-pkg-git` on Arch, or `pipx uninstall uni-pkg` otherwise.
 
+`uni` and `sunstore` are the same program; use whichever name you like.
+
+## Maintenance: options, update, queue, migration
+
+```
+sunstore options                 # full-screen menu (nmtui style): sources, priority, update, queue, migration
+uni scan [--write]               # detect package managers; on Windows --write ranks winget first
+uni enable flatpak               # install and switch on a source (also snap, aur, nix, ...)
+uni disable snap
+uni update                       # update every package manager on the machine
+uni update flatpak winget        # or only some
+uni queue add install htop vlc   # collect changes ...
+uni queue add remove nano
+uni queue run                    # ... and run them as few commands as possible
+uni migrate --dry-run            # Windows: show which programs a package manager can take over
+uni migrate                      # reinstall the exact matches (asks first; nothing is uninstalled)
+uni migrate --export plan.json   # save the plan, then on another PC: uni migrate --import plan.json
+```
+
+Every command that changes the system is shown first. `--dry-run` only prints.
+
+**Flatpak and Snap on Windows** are Linux technologies, so uni runs them inside WSL. Install
+WSL first (`wsl --install -d Ubuntu`, then restart), then `uni enable flatpak`. Graphical apps
+open through WSLg.
+
+**Migration** matches programs by exact name. Anything ambiguous is listed for you to decide;
+drivers and runtimes are never touched. Reinstalling runs the program's installer over the
+existing copy: close the program first and back up anything you cannot lose.
+
 ## Status
 
 Implemented:
 
-- Backends: pacman, AUR (via paru/yay), apt, dnf, zypper, flatpak, snap.
+- Backends: pacman, AUR (via paru/yay), apt, dnf, zypper, flatpak, snap, nix, AppImage, winget,
+  Chocolatey, Scoop.
 - uni's own syntax: `install`, `remove`, `search`, `detect`, `log`. Foreign syntaxes: apt,
   dnf, pacman, zypper, flatpak. Unified ops translate; anything else passes straight through.
 - Name resolution: bundled and user alias tables, then Repology (cached), then the literal name.
@@ -154,4 +191,6 @@ python3 -m unittest discover -s tests -v
 Tests cover the frontends, resolver ranking and ties, the safety guard, backend parsers
 (with fixtures), the Repology cache, config validation, the live pacman queries, and the
 Textual picker. apt, dnf, zypper, and snap parsers are tested against fixtures only: those
-managers are not installed on the development machine.
+managers are not installed on the development machine. CI runs the Windows installer, winget
+search, a queued winget install and the migration scan on a Windows runner. Flatpak and Snap
+through WSL have unit tests only.

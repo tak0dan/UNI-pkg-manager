@@ -9,7 +9,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from . import backends, config, detect, frontends, planner, resolver
+from . import __version__, backends, config, detect, frontends, planner, resolver
 from .backends import Step
 from .frontends import ParseCtx
 from .model import Candidate, Intent, Invalid, Passthrough
@@ -18,6 +18,11 @@ from .render import (emit_json, format_entry, make_trace, read_log, record, sear
                      write_transaction)
 from .repology import Repology
 from .transaction import UnsafeCommand, execute
+
+USAGE = """usage:
+  uni install NAME...   uni remove NAME...   uni search TERM...
+  uni detect            uni log [-n COUNT]
+  (`sunstore` is the same program; pacman, apt, dnf, zypper and flatpak syntax also work)"""
 
 EXIT_OK, EXIT_ERROR, EXIT_AMBIGUOUS, EXIT_NOT_FOUND, EXIT_REFUSED = 0, 1, 2, 3, 4
 
@@ -346,6 +351,14 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     as_syntax, argv = _take_option(list(argv), "--as")
     config_path, argv = _take_option(argv, "--config")
     prog = prog or "uni"
+    if argv and argv[0] in ("-h", "--help", "help"):
+        from . import commands
+
+        print(f"{USAGE}\n\n{commands.HELP}")
+        return EXIT_OK
+    if argv and argv[0] in ("-V", "--version"):
+        print(f"uni {__version__}")
+        return EXIT_OK
 
     if as_syntax is not None:
         syntax = as_syntax
@@ -376,6 +389,13 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         return EXIT_ERROR
 
     backends.TRACE = make_trace(verbose) if cfg["general"]["log"] or verbose else None
+
+    # uni's own maintenance commands. `uni apt update` and `uni -Syu` never reach this.
+    if syntax == "uni" and argv:
+        from . import commands
+
+        if argv[0] in commands.NAMES:
+            return commands.main(argv, cfg, ctx, Path(config_path) if config_path else None, "uni")
 
     known = frozenset(cfg["sources"]) | frozenset(ctx.backends) | frozenset(frontends.SOURCE_FLAGS)
     parsed = frontends.parse(syntax, argv, ParseCtx(known_sources=known, remotes=_flatpak_remotes))

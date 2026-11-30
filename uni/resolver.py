@@ -83,6 +83,9 @@ class Context:
 
     def _source_cfg(self, sid: str) -> dict:
         key = "native" if sid == self.native else sid
+        # An explicit [sources] winget entry (written by `uni scan` on Windows) outranks "native".
+        if sid == self.native == "winget" and "winget" in self.cfg["sources"]:
+            key = "winget"
         return self.cfg["sources"].get(key, {})
 
     def priority(self, sid: str) -> int:

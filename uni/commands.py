@@ -1,0 +1,212 @@
+"""uni's own maintenance commands: options, scan, update, enable, disable, queue, migrate."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from . import backends, config, configfile, menu, migrate, resolver, scan, sources_setup, update
+from .queue import Action, Queue
+from .transaction import execute
+from .render import emit_json, warn
+
+NAMES = ("options", "scan", "update", "upgrade", "enable", "disable", "queue", "migrate")
+
+HELP = """maintenance commands:
+  uni options                      settings and tasks in a full-screen menu
+  uni scan [--write]               detect package managers (--write ranks them; winget first on Windows)
+  uni update [SOURCE...] [-y] [--dry-run]
+  uni enable SOURCE [-y] [--dry-run]    set up and switch on flatpak, snap, ...
+  uni disable SOURCE
+  uni queue add install|remove NAME... [--from SOURCE]
+  uni queue list | clear | run [-y] [--dry-run]
+  uni migrate [--dry-run] [-y] [--reinstall-managed] [--export FILE | --import FILE]   (Windows)"""
+
+
+def _parser(prog: str) -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog=prog)
+    sub = p.add_subparsers(dest="command", required=True)
+
+    def run_flags(s):
+        s.add_argument("-y", "--yes", action="store_true")
+        s.add_argument("--dry-run", action="store_true")
+
+    sub.add_parser("options")
+    s = sub.add_parser("scan")
+    s.add_argument("--write", action="store_true")
+    s.add_argument("--json", action="store_true")
+    for name in ("update", "upgrade"):
+        s = sub.add_parser(name)
+        s.add_argument("sources", nargs="*")
+        run_flags(s)
+    s = sub.add_parser("enable")
+    s.add_argument("source")
+    run_flags(s)
+    sub.add_parser("disable").add_argument("source")
+    s = sub.add_parser("queue")
+    q = s.add_subparsers(dest="action", required=True)
+    a = q.add_parser("add")
+    a.add_argument("op", choices=("install", "remove"))
+    a.add_argument("names", nargs="+")
+    a.add_argument("--from", "--with", dest="source")
+    q.add_parser("list")
+    q.add_parser("clear")
+    run_flags(q.add_parser("run"))
+    s = sub.add_parser("migrate")
+    run_flags(s)
+    s.add_argument("--reinstall-managed", action="store_true")
+    group = s.add_mutually_exclusive_group()
+    group.add_argument("--export", type=Path)
+    group.add_argument("--import", dest="import_file", type=Path)
+    return p
+
+
+def _confirm(question: str, yes: bool) -> bool:
+    if yes:
+        return True
+    try:
+        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
+def _queue(args, cfg: dict, ctx: resolver.Context) -> int:
+    queue = Queue()
+    if args.action == "list":
+        for a in queue.load():
+            print(f"{a.op:<8} {a.source:<8} {a.ref}")
+        if not queue.load():
+            print("the queue is empty")
+        return 0
+    if args.action == "clear":
+        queue.clear()
+        return 0
+    if args.action == "run":
+        return menu.run_queue(queue, cfg, yes=args.yes, dry_run=args.dry_run)
+    source = ctx.concrete(args.source) if args.source else None
+    new = []
+    for name in args.names:
+        res = resolver.resolve(name, ctx, source, installed_only=args.op == "remove")
+        if res.error:
+            warn(res.error)
+            return res.code or 1
+        if res.tie:
+            warn(f"'{name}' is ambiguous ({', '.join(c.describe() for c in res.ranked)}); use --from")
+            return 2
+        if res.replacement:
+            warn(f"'{name}' resolves to '{res.replacement}', a different project; queue that name instead")
+            return 4
+        best = res.best
+        new.append(Action(args.op, best.source, best.ref, best.remote))
+    # Nothing is queued unless every name resolved.
+    for a in queue.add(*new):
+        print(f"{a.op:<8} {a.source:<8} {a.ref}")
+    return 0
+
+
+def _migrate(args, cfg: dict, windows: bool) -> int:
+    if args.import_file:
+        try:
+            items = migrate.load(args.import_file)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            warn(str(exc))
+            return 1
+        chosen = [i for i in items if i.package]
+    else:
+        if not windows:
+            warn("migrate scans Windows programs; on Linux use `uni migrate --import FILE`")
+            return 1
+        try:
+            items = migrate.scan(others=backends.make_backends(cfg), progress=warn)
+        except RuntimeError as exc:
+            warn(str(exc))
+            return 1
+        chosen = migrate.select(items, args.reinstall_managed)
+    print("\n".join(migrate.summary(items)))
+    if args.export:
+        migrate.export(items, args.export)
+        print(f"plan saved to {args.export}")
+        return 0
+    if not chosen:
+        print("nothing to migrate")
+        return 0
+    print("\nCommands (nothing is uninstalled):")
+    for item in chosen:
+        print("  $ " + " ".join(migrate.step_for(item).argv))
+    if args.dry_run:
+        return 0
+    if not _confirm(f"Reinstall {len(chosen)} program(s) now?", args.yes):
+        print("nothing was changed")
+        return 4
+    return menu.run_migration(chosen, cfg)
+
+
+def main(argv: list[str], cfg: dict, ctx: resolver.Context, config_path: Path | None, prog: str) -> int:
+    try:
+        args = _parser(prog).parse_args(argv)
+    except SystemExit as exc:
+        return int(exc.code or 0)
+    command = args.command
+    try:
+        if command == "options":
+            return menu.run(config_path)
+        if command == "scan":
+            result = scan.scan(cfg)
+            if args.json:
+                emit_json(vars(result))
+            else:
+                print("\n".join(scan.report(result)))
+            if args.write:
+                for line in scan.apply(result, config_path):
+                    print(f"  {line}")
+            return 0
+        if command in ("update", "upgrade"):
+            known = set(update.ORDER)
+            unknown = [s for s in args.sources if s not in known]
+            if unknown:
+                warn(f"unknown source(s): {', '.join(unknown)}")
+                return 1
+            found = update.sections(ctx.backends, yes=args.yes, only=args.sources or None)
+            if not found:
+                warn("nothing to update: no matching package manager was found")
+                return 1
+            if args.dry_run:
+                for source, steps in found:
+                    print(f"== {source} ==")
+                    execute(steps, menu.update_cfg(source, cfg), dry_run=True, label=f"update {source}")
+                return 0
+            return menu.run_update(found, cfg)
+        if command == "disable":
+            if args.source not in cfg["sources"]:
+                warn(f"unknown source '{args.source}'")
+                return 1
+            configfile.set_source(args.source, enabled=False, path=config_path)
+            print(f"{args.source} is off")
+            return 0
+        if command == "enable":
+            setup = sources_setup.recipe(args.source)
+            for line in setup.notes:
+                print(line)
+            if setup.manual:
+                return 1
+            for step in setup.steps:
+                print("  $ " + " ".join(step.argv))
+            if args.dry_run:
+                return 0
+            if setup.steps and not _confirm("Run these commands?", args.yes):
+                print("nothing was changed")
+                return 4
+            if setup.steps:
+                rc = menu.enable_source(args.source, setup, cfg, config_path)
+            else:
+                configfile.set_source(args.source, enabled=True, path=config_path)
+                rc = 0
+            print(f"{args.source} is on" if rc == 0 else f"{args.source} was not enabled")
+            return rc
+        if command == "queue":
+            return _queue(args, cfg, ctx)
+        return _migrate(args, cfg, windows=sys.platform == "win32")
+    except (config.ConfigError, ValueError) as exc:
+        warn(str(exc))
+        return 1

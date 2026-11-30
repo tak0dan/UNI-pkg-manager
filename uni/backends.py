@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -55,13 +56,23 @@ class Step:
 TRACE: Callable[[list[str], int, float], None] | None = None
 
 
+def resolve_argv(argv: list[str]) -> list[str]:
+    """Windows cannot start `.cmd` shims (scoop, some choco installs) by bare name: use the full path."""
+    if sys.platform != "win32" or not argv:
+        return argv
+    found = shutil.which(argv[0])
+    return [found, *argv[1:]] if found else argv
+
+
 def run(argv: list[str], timeout: int = 60) -> tuple[int, str]:
     """Run a query command with C locale so parsing is predictable."""
-    env = {**os.environ, "LC_ALL": "C", "LANG": "C"}
+    # WSL_UTF8 makes wsl.exe print UTF-8 instead of UTF-16.
+    env = {**os.environ, "LC_ALL": "C", "LANG": "C", "WSL_UTF8": "1"}
     started = time.monotonic()
     try:
         proc = subprocess.run(
-            argv, capture_output=True, text=True, timeout=timeout, env=env, check=False
+            resolve_argv(argv), capture_output=True, text=True, encoding="utf-8", errors="replace",
+            stdin=subprocess.DEVNULL, timeout=timeout, env=env, check=False
         )
         rc, out = proc.returncode, proc.stdout
     except (OSError, subprocess.TimeoutExpired):
@@ -337,14 +348,40 @@ class ZypperBackend(Backend):
         return [Step(["zypper", *flags_, "remove", *[c.ref for c in cands]], True)]
 
 
-class FlatpakBackend(Backend):
+class WslCapable(Backend):
+    """A Linux-only source that Windows reaches through WSL: commands are prefixed with `wsl -e`."""
+
+    platforms = ("linux", "win32")
+
+    @staticmethod
+    def windows() -> bool:
+        return sys.platform == "win32"
+
+    def cmd(self, argv: list[str], root: bool = False) -> list[str]:
+        if not self.windows():
+            return argv
+        return ["wsl", *(["-u", "root"] if root else []), "-e", *argv]
+
+    def step(self, argv: list[str], root: bool = False, **kw) -> Step:
+        # Inside WSL, root is chosen with `wsl -u root`; Windows itself needs no elevation for it.
+        if self.windows():
+            return Step(self.cmd(argv, root), False, **kw)
+        return Step(argv, root, **kw)
+
+    def available(self) -> bool:
+        if not self.windows():
+            return super().available()
+        return shutil.which("wsl") is not None and run(["wsl", "-e", "which", self.binary], timeout=20)[0] == 0
+
+
+class FlatpakBackend(WslCapable):
     id = "flatpak"
     binary = "flatpak"
     native = False
     needs_root = False
 
     def _rows(self, term: str) -> list[Candidate]:
-        _, out = run(["flatpak", "search", "--columns=application,version,description,remotes", term])
+        _, out = run(self.cmd(["flatpak", "search", "--columns=application,version,description,remotes", term]))
         results = []
         for line in out.splitlines():
             parts = line.split("\t")
@@ -361,7 +398,7 @@ class FlatpakBackend(Backend):
         return self._rows(term)
 
     def installed(self, ref):
-        return run(["flatpak", "info", ref])[0] == 0
+        return run(self.cmd(["flatpak", "info", ref]))[0] == 0
 
     def install(self, cands, yes):
         # One command per remote, because `flatpak install <remote> <ref>` takes one remote.
@@ -371,21 +408,21 @@ class FlatpakBackend(Backend):
         steps = []
         for remote, refs in by_remote.items():
             remote_arg = [remote] if remote else []
-            steps.append(Step(["flatpak", "install", *_yes("-y", yes), *remote_arg, *refs]))
+            steps.append(self.step(["flatpak", "install", *_yes("-y", yes), *remote_arg, *refs], self.windows()))
         return steps
 
     def remove(self, cands, yes, flags=frozenset()):
-        return [Step(["flatpak", "uninstall", *_yes("-y", yes), *[c.ref for c in cands]])]
+        return [self.step(["flatpak", "uninstall", *_yes("-y", yes), *[c.ref for c in cands]], self.windows())]
 
 
-class SnapBackend(Backend):
+class SnapBackend(WslCapable):
     id = "snap"
     binary = "snap"
     native = False
     needs_root = True
 
     def query(self, name):
-        rc, out = run(["snap", "info", name])
+        rc, out = run(self.cmd(["snap", "info", name]))
         if rc:
             return []
         info = _fields(out)
@@ -398,7 +435,7 @@ class SnapBackend(Backend):
         return [Candidate(self.id, name, version, info.get("summary", ""))]
 
     def search(self, term):
-        _, out = run(["snap", "find", term])
+        _, out = run(self.cmd(["snap", "find", term]))
         results = []
         for line in out.splitlines()[1:]:
             parts = line.split(None, 4)
@@ -408,13 +445,13 @@ class SnapBackend(Backend):
         return results
 
     def installed(self, ref):
-        return run(["snap", "list", ref])[0] == 0
+        return run(self.cmd(["snap", "list", ref]))[0] == 0
 
     def install(self, cands, yes):
-        return [Step(["snap", "install", *[c.ref for c in cands]], True)]
+        return [self.step(["snap", "install", *[c.ref for c in cands]], True)]
 
     def remove(self, cands, yes, flags=frozenset()):
-        return [Step(["snap", "remove", *[c.ref for c in cands]], True)]
+        return [self.step(["snap", "remove", *[c.ref for c in cands]], True)]
 
 
 NIX_FLAGS = ["--extra-experimental-features", "nix-command flakes"]
@@ -486,23 +523,37 @@ class NixBackend(Backend):
 
 
 def _parse_winget_table(out: str) -> list[dict]:
-    """winget prints a fixed-width table. Columns are located from the header line."""
-    lines = [line for line in out.splitlines() if line.strip()]
-    header_at = next((i for i, line in enumerate(lines) if line.lstrip().startswith("Name") and " Id" in line), None)
-    if header_at is None:
+    """winget prints a fixed-width table. Columns are located from the header line.
+
+    The header is the line above the dashes. English headers are matched by name; a translated
+    winget is read by position (Name, Id, Version first, Source last when there is a fourth).
+    """
+    # A progress spinner is redrawn with carriage returns in front of the header.
+    lines = [line.split("\r")[-1] for line in out.split("\n")]
+    lines = [line.rstrip() for line in lines if line.strip()]
+    dashes = next((i for i, line in enumerate(lines)
+                   if i and len(line.strip()) > 10 and set(line.strip()) == {"-"}), None)
+    if dashes is None:
         return []
-    header = lines[header_at]
-    cols = {name: header.find(name) for name in ("Name", "Id", "Version", "Match", "Source")}
-    present = sorted((pos, name) for name, pos in cols.items() if pos >= 0)
+    header = lines[dashes - 1]
+    starts = [m.start() for m in re.finditer(r"\S+", header)]
+    words = header.split()
+    if "Id" not in words:
+        if len(starts) < 3:
+            return []
+        names = ["Name", "Id", "Version", "Available", "Source"][: len(starts)]
+        if len(starts) == 4:
+            names[3] = "Source"
+        words = names
+    present = [(pos, name) for pos, name in zip(starts, words)]
     rows = []
-    for line in lines[header_at + 2:]:  # skip the dashes line
-        if set(line.strip()) <= {"-"}:
-            continue
+    for line in lines[dashes + 1:]:
         row = {}
         for idx, (pos, name) in enumerate(present):
             end = present[idx + 1][0] if idx + 1 < len(present) else len(line)
             row[name] = line[pos:end].strip()
-        if row.get("Id"):
+        # Footers ("2 upgrades available.") run across the columns: an Id never contains a space.
+        if row.get("Id") and (" " not in row["Id"] or row["Id"].startswith(("ARP\\", "MSIX\\"))):
             rows.append(row)
     return rows
 
