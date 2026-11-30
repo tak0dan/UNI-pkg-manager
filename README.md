@@ -11,6 +11,36 @@ uni --as flatpak install com.discordapp.Discord --dry-run
 
 Design notes: [UNI_DESIGN.md](UNI_DESIGN.md).
 
+## UNI is the engine
+
+Everything an app store does lives here, in `uni.engine`, with no window needed:
+
+| | |
+|---|---|
+| Catalogue and search | an instant local index: repositories, AUR, Flathub, AppImage; on Windows, winget's index (Microsoft Store searched live) |
+| Categories | 12 categories, 69 subcategories, from the freedesktop.org menu specification |
+| Add-ons | themes, icons, cursors, wallpapers, widgets and more from the KDE Store, unpacked safely |
+| Widgets | list, turn on and off: KDE Plasma, Xfce panel plugins, GNOME extensions, Windows widget programs, Conky and Windfall |
+| Profiles and settings | save, export and import your settings, themes and app list |
+| Planning | the fewest commands for a queue; one privileged helper call for what needs root |
+| Terminal store | `uni store` |
+
+[Sunshine Store](https://github.com/tak0dan/sunshine-store) is the graphical front end on top of it.
+
+```
+uni store                              # the full store in the terminal
+uni catalog refresh | status | search krita
+uni widgets                            # this desktop's widgets
+uni widgets enable org.kde.plasma.systemmonitor.cpu
+uni addons kinds | browse icons --search papirus | install icons 1166289 | remove 1166289
+uni news
+uni profile save Laptop | export Laptop laptop.json | import laptop.json
+```
+
+On Arch the package also installs the helper (`/usr/lib/uni/sunstore-helper`, with a polkit rule that
+remembers your approval for a few minutes and accepts only plain package operations) and an optional
+catalogue refresh timer: `systemctl --user enable --now uni-catalog.timer`.
+
 ## Install
 
 **Windows 10 / 11**: one line in PowerShell. It installs Python if needed, adds the `uni` and
@@ -191,7 +221,7 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 ## Development
 
 ```
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v    # some tests need textual
 ```
 
 Tests cover the frontends, resolver ranking and ties, the safety guard, backend parsers

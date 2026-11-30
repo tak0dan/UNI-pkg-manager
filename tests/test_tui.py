@@ -54,7 +54,9 @@ class Tui(unittest.TestCase):
             await pilot.press("a")
             self.assertEqual(len(app.queue), 1)
             self.assertEqual(len(self.tui.bk.load_config()["queue"]), 1)
-            with mock.patch.object(app, "hand_over", side_effect=lambda s, **k: (ran.extend(s) or [c for x in s for c in x.changes], 0)):
+            # the top result may be an AUR package: planning it needs a helper, which a CI machine lacks
+            with mock.patch.object(self.tui.actions, "aur_helper", return_value="paru"), \
+                    mock.patch.object(app, "hand_over", side_effect=lambda s, **k: (ran.extend(s) or [c for x in s for c in x.changes], 0)):
                 app.apply_queue()
             self.assertEqual(app.queue, [])
         self.drive(steps)
