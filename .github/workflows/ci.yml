@@ -45,8 +45,14 @@ jobs:
           uni install 7zip.7zip --from winget --dry-run; if ($LASTEXITCODE) { exit 1 }
           uni update --dry-run; if ($LASTEXITCODE) { exit 1 }
           uni queue add install 7zip.7zip --from winget; if ($LASTEXITCODE) { exit 1 }
+          # 7-Zip is preinstalled on the runner: "already installed" must count as done.
           uni queue run -y; if ($LASTEXITCODE) { exit 1 }
-          winget list --id 7zip.7zip --exact --accept-source-agreements; if ($LASTEXITCODE) { exit 1 }
+          # A package the runner does not have: a real install and removal through uni.
+          uni queue add install sharkdp.hyperfine --from winget; if ($LASTEXITCODE) { exit 1 }
+          uni queue run -y; if ($LASTEXITCODE) { exit 1 }
+          winget list --id sharkdp.hyperfine --exact --accept-source-agreements; if ($LASTEXITCODE) { exit 1 }
+          uni queue add remove sharkdp.hyperfine --from winget; if ($LASTEXITCODE) { exit 1 }
+          uni queue run -y; if ($LASTEXITCODE) { exit 1 }
           uni migrate --dry-run; if ($LASTEXITCODE) { exit 1 }
       - name: Unit tests on Windows
         run: |

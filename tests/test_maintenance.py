@@ -146,6 +146,14 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual((len(ran), rc), (2, 1))
 
 
+class ExitCodeTests(unittest.TestCase):
+    def test_winget_nothing_to_do_is_success(self):
+        step = backends.WingetBackend().install([Candidate("winget", "7zip.7zip")], True)[0]
+        self.assertEqual(step.result(0x8A15002B), 0)
+        self.assertEqual(step.result(0x8A15002B - (1 << 32)), 0)
+        self.assertEqual(step.result(1), 1)
+
+
 class QueueTests(Tmp):
     def test_compose_merges_into_one_command_removals_first(self):
         actions = [queue.Action("install", "pacman", "a"), queue.Action("remove", "pacman", "z"),

@@ -50,6 +50,11 @@ class Step:
     # Tried in order if this step fails (for example: install a manager via another manager,
     # and fall back to its official source installer).
     fallback: list["Step"] = field(default_factory=list)
+    # Non-zero exit codes that still mean the step's goal is met.
+    ok_codes: tuple[int, ...] = ()
+
+    def result(self, rc: int) -> int:
+        return 0 if rc in self.ok_codes else rc
 
 
 # Set by the CLI so every query is traced (argv, exit code, duration).
@@ -558,6 +563,15 @@ def _parse_winget_table(out: str) -> list[dict]:
     return rows
 
 
+def _hresult(code: int) -> tuple[int, int]:
+    """Windows reports the same 32-bit exit code as unsigned or signed, depending on who asks."""
+    return code, code - (1 << 32)
+
+
+# "no applicable update" and "already installed": there is nothing left to do.
+WINGET_NOTHING_TO_DO = (*_hresult(0x8A15002B), *_hresult(0x8A150061))
+
+
 class WingetBackend(Backend):
     """Windows Package Manager. Packages are addressed by their Id, e.g. Discord.Discord."""
 
@@ -589,7 +603,8 @@ class WingetBackend(Backend):
         steps = []
         for c in cands:
             steps.append(Step(["winget", "install", "--id", c.ref, "--exact", "--silent",
-                               "--accept-package-agreements", "--accept-source-agreements"]))
+                               "--accept-package-agreements", "--accept-source-agreements"],
+                              ok_codes=WINGET_NOTHING_TO_DO))
         return steps
 
     def remove(self, cands, yes, flags=frozenset()):
