@@ -14,6 +14,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -23,6 +24,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
+from . import native, system
 from .identity import normalize
 
 UNCHANGED = "unchanged"
@@ -164,6 +166,41 @@ def _appstream_apps() -> dict:
             cats = ",".join(x.text.strip() for x in c.findall("categories/category") if x.text)
             apps.setdefault(pkg, {"title": title, "summary": summary, "icon": icon, "cats": cats})
     return apps
+
+
+# ------------------------------------------------------------------------------------------------ apt, dnf, zypper
+class Native(Source):
+    """The distribution's own repositories on a Debian, Fedora or openSUSE base."""
+    min_rows = 100
+
+    def __init__(self, kind: str):
+        self.name, self.label = kind, f"Reading the {native.LABELS[kind]} repositories…"
+
+    def _fingerprint(self) -> str:
+        parts = []
+        for pattern in native.FINGERPRINT_GLOBS[self.name]:
+            for path in sorted(glob.glob(pattern)):
+                try:
+                    st = os.stat(path)
+                    parts.append(f"{path}:{st.st_mtime_ns}:{st.st_size}")
+                except OSError:
+                    pass
+        return "|".join(parts)
+
+    def fetch(self, validator, force=False):
+        fp = self._fingerprint()
+        if fp and validator == fp and not force:
+            return UNCHANGED, None
+        found = native.parse_catalog(self.name, native.run(native.CATALOG_COMMANDS[self.name], 300))
+        if not found:
+            raise SourceUnavailable(f"{self.name} returned no packages (refresh the package lists first)")
+        apps = _appstream_apps()
+        rows = []
+        for p in found:
+            a = apps.get(p["name"]) or {}
+            rows.append(row(self.name, p["name"], p["version"], a.get("summary") or p["desc"], p["repo"], url=p["url"],
+                            icon=a.get("icon", ""), cats=a.get("cats", ""), is_app=1 if a else 0, title=a.get("title", "")))
+        return rows, fp
 
 
 # ------------------------------------------------------------------------------------------------ AUR
@@ -338,4 +375,9 @@ def default_sources() -> list:
         from .. import backends as unib
 
         return [Winget(), Flathub()] if unib.FlatpakBackend().available() else [Winget()]
-    return [Pacman(), Aur(), Flathub(), AppImage()]
+    base = system.native()
+    found = [Pacman(), Aur()] if base == "pacman" else [Native(base)] if base else []
+    # Flathub is indexed even before Flatpak is installed on Arch, as before; elsewhere only when it is there.
+    if base == "pacman" or shutil.which("flatpak"):
+        found.append(Flathub())
+    return found + [AppImage()]

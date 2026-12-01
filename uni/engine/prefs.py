@@ -13,14 +13,17 @@ import os
 import re
 import sys
 
-from . import categories
+from . import categories, system
 from . import themes_extra
 
 WINDOWS = sys.platform == "win32"
 SUNSHINE_SITE = "https://tak0dan.github.io/sunshineos-site/"
 SUNSHINE_GITHUB = "https://github.com/tak0dan/SunshineOS"
-ALL_SOURCES = ("winget", "msstore", "flatpak") if WINDOWS else ("aur", "pacman", "flatpak", "appimage", "snap", "wine")
+ALL_SOURCES = system.available_sources()   # what this computer can use: its base and the managers found on it
+# Every source there is. Saved settings may name any of them, so nothing is lost when a tool is missing for a while.
+KNOWN_SOURCES = ALL_SOURCES if WINDOWS else ("aur", "pacman", "apt", "dnf", "zypper", "flatpak", "appimage", "snap", "wine")
 DEFAULT_RADIUS = 12
+FILE_ONLY = ("show_sunshine_ad",)       # only editing the configuration file changes these
 MAX_RADIUS = 24
 
 
@@ -73,8 +76,8 @@ SETTINGS = {
     "theme": ("sunshine-dusk", _theme_id),
     "radius": (-1, _int_between(-1, MAX_RADIUS)),     # -1: the theme decides
     "opacity": (0, _int_between(0, 100)),            # 0: the theme decides; otherwise percent (40-100)
-    "hierarchy": (list(ALL_SOURCES), _subset(ALL_SOURCES)),
-    "sources": (list(ALL_SOURCES), _subset(ALL_SOURCES)),
+    "hierarchy": (list(ALL_SOURCES), _subset(KNOWN_SOURCES)),
+    "sources": (list(ALL_SOURCES), _subset(KNOWN_SOURCES)),
     "interests": ([], _subset(_INTERESTS)),
     "start_page": ("home", _choice("home", "installed", "updates", "addons", "queue")),
     "show_sunshine_ad": (True, _bool),
@@ -92,6 +95,20 @@ SETTINGS = {
 def default(key):
     value = SETTINGS[key][0]
     return list(value) if isinstance(value, list) else value
+
+
+def adopt_new_sources(cfg: dict) -> list:
+    """After a package manager appeared (installed since the last start, or new in this version),
+    add it to the user's sources. What the user switched off stays off. Returns the new ones."""
+    seen = cfg.get("seen_sources")
+    if seen == list(ALL_SOURCES):
+        return []
+    new = [s for s in ALL_SOURCES if isinstance(seen, list) and s not in seen]
+    for key in ("sources", "hierarchy"):
+        if isinstance(cfg.get(key), list):
+            cfg[key] = cfg[key] + [s for s in new if s not in cfg[key]]
+    cfg["seen_sources"] = list(ALL_SOURCES)
+    return new
 
 
 def get(cfg: dict, key: str):
@@ -167,6 +184,7 @@ def install_script(apps: list, windows: bool = WINDOWS) -> str:
     else:
         lines = ["#!/bin/sh", "# Reinstall my apps (made by Sunshine Store). Review it before running."]
         for source, command in (("pacman", "sudo pacman -S --needed"), ("aur", "paru -S --needed"),
+                                ("apt", "sudo apt install"), ("dnf", "sudo dnf install"), ("zypper", "sudo zypper install"),
                                 ("flatpak", "flatpak install flathub")):
             if groups.get(source):
                 lines.append(f"{command} " + " ".join(sorted(groups[source])))
@@ -254,6 +272,9 @@ def delete_theme(cfg: dict, theme_id: str) -> None:
 _APP_REF = {
     "pacman": r"[a-zA-Z0-9@_+][a-zA-Z0-9@._+-]{0,127}",
     "aur": r"[a-zA-Z0-9@_+][a-zA-Z0-9@._+-]{0,127}",
+    "apt": r"[a-z0-9][a-z0-9.+-]{0,127}",
+    "dnf": r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}",
+    "zypper": r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}",
     "snap": r"[a-z0-9][a-z0-9-]{0,63}",
     "flatpak": r"[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}",
     "appimage": r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*",
@@ -339,8 +360,10 @@ def list_profiles(folder: str) -> list:
 
 def apply_profile(cfg: dict, profile: dict) -> None:
     """Take over the profile's settings and themes. Programs are not touched here."""
+    kept = {key: cfg[key] for key in FILE_ONLY if key in cfg}
     reset(cfg)
-    cfg.update(profile["settings"])
+    cfg.update({k: v for k, v in profile["settings"].items() if k not in FILE_ONLY})
+    cfg.update(kept)
     for theme in profile["themes"]:
         add_theme(cfg, theme)
     cfg["onboarded"] = True

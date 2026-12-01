@@ -344,6 +344,44 @@ def _run_intent(intent: Intent, ctx: resolver.Context, cfg: dict, host: detect.H
     return _run_transaction(intent, ctx, cfg)
 
 
+def full_usage() -> str:
+    from . import commands
+    from .engine import cli as engine_cli
+
+    return f"{USAGE}\n\n{commands.HELP}\n\n{engine_cli.__doc__.strip()}"
+
+
+def gui_hint(which=shutil.which) -> str:
+    """How to open the graphical store, or how to get it when it is not installed."""
+    from .engine import system
+
+    if which("sunshine-store"):
+        return "Graphical store:  sunshine-store"
+    if sys.platform == "win32":
+        get = "irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex"
+    elif system.is_arch():
+        get = "paru -S sunshine-store"
+    else:
+        get = "curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"
+    return f"Graphical store:  sunshine-store   (not installed yet; to install it: {get})"
+
+
+def _welcome(prog: str) -> int:
+    """`uni` or `sunstore` with nothing after it: say what can be typed, then open the terminal store."""
+    from .engine import cli as engine_cli
+
+    print(full_usage())
+    print(f"\n{gui_hint()}")
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return EXIT_OK                       # in a script there is nobody to press Enter
+    try:
+        input(f"\nPress [ENTER] to open the terminal store (Ctrl+C to stay in the shell)... ")
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return EXIT_OK
+    return engine_cli.main(["store"])
+
+
 def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
@@ -352,11 +390,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     config_path, argv = _take_option(argv, "--config")
     prog = prog or "uni"
     if argv and argv[0] in ("-h", "--help", "help"):
-        from . import commands
-
-        from .engine import cli as engine_cli
-
-        print(f"{USAGE}\n\n{commands.HELP}\n\n{engine_cli.__doc__.strip()}")
+        print(full_usage())
         return EXIT_OK
     if argv and argv[0] in ("-V", "--version"):
         print(f"uni {__version__}")
@@ -372,6 +406,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if syntax not in frontends.FRONTENDS:
         warn(f"unknown syntax '{syntax}'; choose one of {', '.join(frontends.FRONTENDS)}")
         return EXIT_ERROR
+    from .engine import system
+
+    system.rescan_after_update()             # after an installation or update, the package managers are detected again
+    if syntax == "uni" and not argv and not prog.startswith("uni-"):
+        return _welcome(prog)
     # -v belongs to uni itself; foreign syntaxes keep their own -v.
     verbose, argv = _take_flag(argv, "--verbose") if syntax != "uni" else _take_flag(argv, "-v", "--verbose")
 

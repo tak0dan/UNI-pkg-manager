@@ -17,6 +17,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
 
 HOME = os.path.expanduser("~")
 APPS = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.join(HOME, ".local/share")), "applications")
@@ -31,8 +32,101 @@ def has_wine() -> bool:
     return bool(shutil.which("wine"))
 
 
-def has_proton() -> bool:
+def has_umu() -> bool:
     return bool(shutil.which("umu-run"))
+
+
+def has_proton() -> bool:
+    return any(r.kind == "proton" for r in list_runners())
+
+
+def _steam_roots() -> list:
+    return [os.path.join(HOME, p) for p in (".local/share/Steam", ".steam/root", ".steam/steam",
+                                             ".var/app/com.valvesoftware.Steam/data/Steam")]
+
+
+def _steam_libraries() -> list:
+    """Every Steam library folder, including those on other disks (from libraryfolders.vdf)."""
+    out = []
+    for root in _steam_roots():
+        out.append(root)
+        try:
+            with open(os.path.join(root, "steamapps", "libraryfolders.vdf"), encoding="utf-8", errors="replace") as f:
+                out += re.findall(r'"path"\s+"([^"]+)"', f.read())
+        except OSError:
+            pass
+    return out
+
+
+def steam_client_dir() -> str:
+    return next((r for r in _steam_roots() if os.path.isdir(os.path.join(r, "steamapps"))), _steam_roots()[0])
+
+
+@dataclass(frozen=True)
+class Runner:
+    id: str          # "wine" for the system Wine, otherwise "<kind>:<folder or binary>"
+    kind: str        # "wine" or "proton"
+    label: str
+    path: str        # the wine binary, or the Proton folder
+    origin: str      # where it was found: "System", "Steam", "Lutris"...
+
+
+def list_runners() -> list:
+    """Every Wine and Proton build on this computer, newest-looking first within each place it was found."""
+    out, seen = [], set()
+
+    def add(kind, path, label, origin, rid=""):
+        real = os.path.realpath(path)
+        if (kind, real) not in seen:
+            seen.add((kind, real))
+            out.append(Runner(rid or f"{kind}:{path}", kind, label, path, origin))
+
+    system = shutil.which("wine")
+    if system:
+        add("wine", system, "Wine (system)", "System", "wine")
+
+    def proton_dirs(pattern, origin):
+        for script in sorted(glob.glob(pattern), reverse=True):
+            folder = os.path.dirname(script)
+            if os.path.isfile(script):
+                add("proton", folder, os.path.basename(folder), origin)
+
+    for library in _steam_libraries():
+        proton_dirs(os.path.join(glob.escape(library), "steamapps", "common", "*", "proton"), "Steam")
+    for root in _steam_roots():
+        proton_dirs(os.path.join(root, "compatibilitytools.d", "*", "proton"), "Added to Steam")
+    proton_dirs("/usr/share/steam/compatibilitytools.d/*/proton", "System")
+    proton_dirs(os.path.join(HOME, ".config/heroic/tools/proton/*/proton"), "Heroic")
+    for pattern, origin in ((".local/share/lutris/runners/wine/*/bin/wine", "Lutris"),
+                            (".local/share/bottles/runners/*/bin/wine", "Bottles"),
+                            (".var/app/com.usebottles.bottles/data/bottles/runners/*/bin/wine", "Bottles (Flatpak)"),
+                            (".config/heroic/tools/wine/*/bin/wine", "Heroic")):
+        for binary in sorted(glob.glob(os.path.join(HOME, pattern)), reverse=True):
+            add("wine", binary, os.path.basename(os.path.dirname(os.path.dirname(binary))), origin)
+    return out
+
+
+def find_runner(runner_id: str) -> Runner | None:
+    found = list_runners()
+    if runner_id == "proton":                        # the old short name: the first Proton there is
+        return next((r for r in found if r.kind == "proton"), None)
+    return next((r for r in found if r.id == runner_id), None)
+
+
+def list_prefixes() -> list:
+    """Existing Wine prefixes and bottles as (label, folder, origin), so a program can join one."""
+    out = []
+    for pattern, origin in ((".wine", "Wine"), (".wine-*", "Wine"), (".local/share/wineprefixes/*", "Winetricks"),
+                            (".local/share/bottles/bottles/*", "Bottles"),
+                            (".var/app/com.usebottles.bottles/data/bottles/bottles/*", "Bottles (Flatpak)"),
+                            ("Games/Heroic/Prefixes/default/*", "Heroic"), ("Games/*", "Lutris")):
+        for folder in sorted(glob.glob(os.path.join(HOME, pattern))):
+            if os.path.isdir(os.path.join(folder, "drive_c")):
+                out.append((os.path.basename(folder), folder, origin))
+    for folder in sorted(glob.glob(os.path.join(glob.escape(PREFIXES), "*"))):
+        if os.path.isdir(folder):
+            out.append((os.path.basename(folder), folder, "This store"))
+    return out
 
 
 def has_steam_shortcuts() -> bool:
@@ -40,12 +134,7 @@ def has_steam_shortcuts() -> bool:
 
 
 def runners() -> list:
-    out = []
-    if has_wine():
-        out.append("wine")
-    if has_proton():
-        out.append("proton")
-    return out
+    return [r.id for r in list_runners()]
 
 
 # ---------------------------------------------------------------- reading entries
@@ -108,15 +197,31 @@ def default_prefix(exe: str) -> str:
     return os.path.join(PREFIXES, slug(os.path.splitext(os.path.basename(exe))[0]))
 
 
+def _launch_argv(runner_id: str, prefix: str) -> list:
+    """The part of a command before the program: environment plus the chosen Wine or Proton."""
+    r = find_runner(runner_id)
+    if r and r.kind == "proton":
+        umu = shutil.which("umu-run")
+        if umu:
+            return ["env", f"WINEPREFIX={prefix}", "GAMEID=umu-default", f"PROTONPATH={r.path}", "umu-run"]
+        # without umu-launcher, Proton's own script runs it; it keeps its Wine prefix in <data>/pfx
+        data = os.path.dirname(prefix) if os.path.basename(prefix) == "pfx" else prefix
+        return ["env", f"STEAM_COMPAT_DATA_PATH={data}", f"STEAM_COMPAT_CLIENT_INSTALL_PATH={steam_client_dir()}",
+                os.path.join(r.path, "proton"), "run"]
+    return ["env", f"WINEPREFIX={prefix}", r.path if r and r.id != "wine" else "wine"]
+
+
+def prepare_prefix(runner_id: str, prefix: str) -> None:
+    """Proton's own script needs its data folder to exist before the first run."""
+    r = find_runner(runner_id)
+    if r and r.kind == "proton":
+        os.makedirs(prefix, exist_ok=True)
+
+
 def install_argv(exe: str, runner: str = "wine", prefix: str = "") -> list:
     """Command that runs a Windows installer in its own prefix (shown to the user and executed in the terminal)."""
-    prefix = prefix or default_prefix(exe)
-    low = exe.lower()
-    if runner == "proton" and has_proton():
-        return ["env", f"WINEPREFIX={prefix}", "GAMEID=umu-default", "PROTONPATH=GE-Proton", "umu-run", exe]
-    if low.endswith(".msi"):
-        return ["env", f"WINEPREFIX={prefix}", "wine", "msiexec", "/i", exe]
-    return ["env", f"WINEPREFIX={prefix}", "wine", exe]
+    argv = _launch_argv(runner, prefix or default_prefix(exe))
+    return argv + (["msiexec", "/i", exe] if exe.lower().endswith(".msi") else [exe])
 
 
 def _icon_from_exe(exe: str, out_png: str) -> str:
@@ -145,10 +250,10 @@ def add_to_menu(exe: str, name: str = "", prefix: str = "", runner: str = "wine"
     os.makedirs(APPS, exist_ok=True)
     os.makedirs(ICONS, exist_ok=True)
     icon = _icon_from_exe(exe, os.path.join(ICONS, slug(name) + ".png")) or "wine"
-    if runner == "proton" and has_proton():
-        ex = f"env WINEPREFIX={shlex.quote(prefix)} GAMEID=umu-default PROTONPATH=GE-Proton umu-run {shlex.quote(exe)}"
-    else:
-        ex = f"env WINEPREFIX={shlex.quote(prefix)} wine start /unix {shlex.quote(exe)}"
+    prepare_prefix(runner, prefix)
+    r = find_runner(runner)
+    program = [exe] if r and r.kind == "proton" else ["start", "/unix", exe]
+    ex = shlex.join(_launch_argv(runner, prefix) + program)
     path = os.path.join(APPS, f"sunshine-win-{slug(name)}.desktop")
     with open(path, "w") as f:
         f.write(f"[Desktop Entry]\nType=Application\nName={name}\nExec={ex}\nIcon={icon}\nCategories=Game;\n"

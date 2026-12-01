@@ -68,6 +68,8 @@ _NOUN = re.compile(r"\b(client|frontend|front-end|gui|tui|fork)\b", re.I)
 NOUN_KIND = {"client": "client_for", "frontend": "client_for", "front-end": "client_for", "gui": "client_for", "tui": "client_for",
              "fork": "fork_of"}
 
+NATIVE = ("pacman", "apt", "dnf", "zypper")   # the distribution repositories, whichever base this is
+
 
 def slug(s: str) -> str:
     return _NONALNUM.sub("-", s.lower()).strip("-")
@@ -215,7 +217,7 @@ def resolve(rows, enrichment: dict | None = None, curated: dict | None = None) -
         base = normalize(r["name"])
         ident = alias_to_ident.get(slug(base)) or alias_to_ident.get(slug(r["name"])) or base
         res.ident_of[r["id"]] = ident
-        if r["source"] in ("pacman", "aur"):
+        if r["source"] in (*NATIVE, "aur"):
             known.add(ident)
 
     # ---- pass 2: flatpak artifacts: prefer an identity that already exists (app-id tail, then title)
@@ -244,11 +246,11 @@ def resolve(rows, enrichment: dict | None = None, curated: dict | None = None) -
         if r["source"] not in rec["sources"]:
             rec["sources"].append(r["source"])
         title = _get(r, "title")
-        if title and (ident not in best_title or r["source"] in ("flatpak", "pacman", "winget")):
+        if title and (ident not in best_title or r["source"] in ("flatpak", *NATIVE, "winget")):
             best_title[ident] = title
         src = r["source"]
-        strength = 2 if (src in ("pacman", "flatpak", "appimage") and _get(r, "is_app", 0)) else \
-            1 if src in ("pacman", "flatpak", "appimage") else (1 if (_get(r, "votes", 0) or 0) >= 30 else 0)
+        strength = 2 if (src in (*NATIVE, "flatpak", "appimage") and _get(r, "is_app", 0)) else \
+            1 if src in (*NATIVE, "flatpak", "appimage") else (1 if (_get(r, "votes", 0) or 0) >= 30 else 0)
         if strength > notable.get(ident, -1):
             notable[ident] = strength
         w = strength * 100 + min(int(_get(r, "votes", 0) or 0), 99)

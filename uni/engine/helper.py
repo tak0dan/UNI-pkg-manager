@@ -1,7 +1,8 @@
 #!/usr/bin/python3 -I
 """The only part of UNI that runs as root. Started through pkexec.
 
-It takes one JSON argument naming package operations and runs them with pacman and snap.
+It takes one JSON argument naming package operations and runs them with the system's native manager
+(pacman, apt, dnf or zypper, decided here from /etc/os-release and never by the caller) and snap.
 Because polkit may keep the user's authorisation for a few minutes (auth_admin_keep), this
 program accepts as little as possible: fixed operations, plain package names, absolute paths
 to the tools, no files, no addresses, no extra options.
@@ -9,20 +10,85 @@ to the tools, no files, no addresses, no extra options.
     sunstore-helper '{"remove": ["a"], "install": ["b", "c"], "upgrade": true,
                       "snap_install": [], "snap_remove": []}'
 """
+from __future__ import annotations
+
 import json
 import re
 import subprocess
 import sys
 
 PACMAN = "/usr/bin/pacman"
+APT = "/usr/bin/apt-get"
+DNF = "/usr/bin/dnf"
+ZYPPER = "/usr/bin/zypper"
+OS_RELEASE = "/etc/os-release"
+BASES = (("pacman", ("arch",)), ("apt", ("debian", "ubuntu")), ("dnf", ("fedora", "rhel", "centos")),
+         ("zypper", ("suse", "sles", "opensuse")))
 SNAP = "/usr/bin/snap"
 NAME = re.compile(r"[a-zA-Z0-9@_+][a-zA-Z0-9@._+-]{0,127}")
 LISTS = ("remove", "install", "snap_remove", "snap_install")
 MAX_NAMES = 300
-ENV = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C.UTF-8", "TERM": "xterm-256color"}
+ENV = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C.UTF-8", "TERM": "xterm-256color", "DEBIAN_FRONTEND": "noninteractive"}
+# apt must treat names as names (never as patterns) and keep the user's changed settings files
+APT_OPTIONS = ["-y", "-o", "APT::Cmd::Pattern-Only=true", "-o", "Dpkg::Options::=--force-confdef",
+               "-o", "Dpkg::Options::=--force-confold"]
 
 
-def commands(request: str) -> list:
+def system() -> tuple:
+    """(native manager, is rolling openSUSE)."""
+    values = {}
+    try:
+        with open(OS_RELEASE, encoding="utf-8") as fh:
+            for line in fh:
+                key, sep, value = line.strip().partition("=")
+                if sep:
+                    values[key] = value.strip("\"'")
+    except OSError:
+        pass
+    ids = [values.get("ID", ""), *values.get("ID_LIKE", "").split()]
+    for ident in ids:
+        for manager, bases in BASES:
+            if ident in bases or (manager == "zypper" and ident.startswith("opensuse")):
+                return manager, values.get("ID", "") in ("opensuse-tumbleweed", "opensuse-slowroll")
+    raise ValueError("this system has no package manager the helper knows")
+
+
+def native_commands(base: tuple, remove: list, upgrade: bool, install: list) -> list:
+    manager, rolling = base
+    out = []
+    if manager == "pacman":
+        if remove:
+            out.append([PACMAN, "-Rns", "--noconfirm", "--", *remove])
+        if upgrade:
+            out.append([PACMAN, "-Syu", "--noconfirm"])
+        if install:
+            out.append([PACMAN, "-S", "--noconfirm", "--needed", "--", *install])
+    elif manager == "apt":
+        if remove:
+            out.append([APT, "remove", *APT_OPTIONS, "--", *remove])
+        if upgrade:
+            out += [[APT, "update"], [APT, "upgrade", "--with-new-pkgs", *APT_OPTIONS]]
+        if install:
+            out.append([APT, "install", *APT_OPTIONS, "--", *install])
+    elif manager == "dnf":
+        if remove:
+            out.append([DNF, "remove", "-y", "--", *remove])
+        if upgrade:
+            out.append([DNF, "upgrade", "--refresh", "-y"])
+        if install:
+            out.append([DNF, "install", "-y", "--", *install])
+    else:
+        quiet = [ZYPPER, "--non-interactive"]
+        if remove:
+            out.append([*quiet, "remove", "--", *remove])
+        if upgrade:
+            out += [[*quiet, "refresh"], [*quiet, "dist-upgrade" if rolling else "update"]]
+        if install:
+            out.append([*quiet, "install", "--", *install])
+    return out
+
+
+def commands(request: str, base: tuple | None = None) -> list:
     """The argv lists for a request, or ValueError. Nothing runs unless the whole request is valid."""
     data = json.loads(request)
     if not isinstance(data, dict) or set(data) - {*LISTS, "upgrade"}:
@@ -36,16 +102,13 @@ def commands(request: str) -> list:
         if not isinstance(value, list) or len(value) > MAX_NAMES:
             raise ValueError(f"{key} must be a list of at most {MAX_NAMES} names")
         for name in value:
-            if not isinstance(name, str) or not NAME.fullmatch(name):
+            # "x-" tells apt to remove x, and a name ending in .rpm or .deb could be a file lying around
+            if not isinstance(name, str) or not NAME.fullmatch(name) or name.endswith(("-", ".rpm", ".deb")):
                 raise ValueError(f"not a package name: {name!r}")
         names[key] = value
     out = []
-    if names["remove"]:
-        out.append([PACMAN, "-Rns", "--noconfirm", "--", *names["remove"]])
-    if upgrade:
-        out.append([PACMAN, "-Syu", "--noconfirm"])
-    if names["install"]:
-        out.append([PACMAN, "-S", "--noconfirm", "--needed", "--", *names["install"]])
+    if names["remove"] or names["install"] or upgrade:
+        out = native_commands(base or system(), names["remove"], upgrade, names["install"])
     # snap has no "--": the name pattern already forbids anything starting with "-".
     if names["snap_remove"]:
         out.append([SNAP, "remove", *names["snap_remove"]])
@@ -66,7 +129,7 @@ def main(argv: list) -> int:
         return 2
     for command in todo:
         print("# " + " ".join(command), flush=True)
-        code = subprocess.run(command, env=ENV, check=False).returncode
+        code = subprocess.run(command, env=ENV, cwd="/", check=False).returncode
         if code:
             return code
     return 0

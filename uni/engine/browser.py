@@ -38,11 +38,11 @@ try:
                                  TabbedContent, TabPane)
     from textual.widgets.option_list import Option
 except ImportError:      # pragma: no cover
-    sys.exit("The terminal store needs python-textual:  sudo pacman -S python-textual")
+    sys.exit("The terminal store needs the Python package 'textual' (python-textual or python3-textual).")
 
-NAMES = {"winget": "winget", "msstore": "MS Store", "aur": "AUR", "pacman": "Pacman", "flatpak": "Flatpak",
+NAMES = {"winget": "winget", "msstore": "MS Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "flatpak": "Flatpak",
          "appimage": "AppImage", "snap": "Snap", "wine": "Wine", "addon": "KDE Store"}
-TOGGLES = (("show_sunshine_ad", "Show the Sunshine OS note in the window"), ("show_news", "Show news"),
+TOGGLES = (("show_news", "Show news"),
            ("fetch_icons", "Find missing icons"), ("auto_terminal", "Open the window's terminal automatically"),
            ("remember_auth", "Keep my authorisation for a few minutes"), ("check_updates", "Look for updates at start"),
            ("msstore_search", "Search the Microsoft Store"))

@@ -20,6 +20,7 @@ from .. import backends as unib  # noqa: E402
 from .. import queue as uniq     # noqa: E402
 
 from .. import update as uniu   # noqa: E402
+from . import helper as rootside, system   # noqa: E402
 
 WINDOWS = sys.platform == "win32"
 # Installed by the uni-pkg package, together with its polkit policy.
@@ -32,7 +33,7 @@ def module(name: str) -> list:
     return [python(), "-m", f"uni.engine.{name}"]
 
 
-UNI_SOURCES = ("pacman", "aur", "flatpak", "snap")
+UNI_SOURCES = (*system.NATIVE_SOURCES, "aur", "flatpak", "snap")
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,8 @@ class Step:
 
 
 def aur_helper() -> str:
+    if not system.is_arch():                          # the AUR only exists on an Arch base
+        return ""
     return next((h for h in ("paru", "yay") if shutil.which(h)), "")
 
 
@@ -94,12 +97,13 @@ def privileged(request: dict, remember: bool) -> list:
         return [["pkexec", HELPER, json.dumps(request)]]
     # Without the helper every command is plain pkexec, which asks each time.
     out = []
-    if request.get("remove"):
-        out.append(["pkexec", "pacman", "-Rns", "--noconfirm", *request["remove"]])
-    if request.get("upgrade"):
-        out.append(["pkexec", "pacman", "-Syu", "--noconfirm"])
-    if request.get("install"):
-        out.append(["pkexec", "pacman", "-S", "--noconfirm", "--needed", *request["install"]])
+    if request.get("remove") or request.get("upgrade") or request.get("install"):
+        base = rootside.system()
+        for argv in rootside.native_commands(base, request.get("remove", []), request.get("upgrade", False),
+                                             request.get("install", [])):
+            # pkexec cleans the environment, so apt is told here not to ask questions
+            quiet = ["env", "DEBIAN_FRONTEND=noninteractive"] if base[0] == "apt" else []
+            out.append(["pkexec", *quiet, os.path.basename(argv[0]), *argv[1:]])
     if request.get("snap_remove"):
         out.append(["pkexec", "snap", "remove", *request["snap_remove"]])
     out += [["pkexec", "snap", "install", name] for name in request.get("snap_install", [])]
@@ -129,10 +133,10 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
     changes = list(latest.values())
 
     # AUR packages are removed by pacman, so their removal joins the system step.
-    root = [c for c in changes if c.source in ("pacman", "snap") or (c.source == "aur" and c.remove)]
+    root = [c for c in changes if c.source in (*system.NATIVE_SOURCES, "snap") or (c.source == "aur" and c.remove)]
     request = {
         "remove": [c.ref for c in root if c.remove and c.source != "snap"],
-        "install": [c.ref for c in root if not c.remove and c.source == "pacman"],
+        "install": [c.ref for c in root if not c.remove and c.source in system.NATIVE_SOURCES],
         "snap_remove": [c.ref for c in root if c.remove and c.source == "snap"],
         "snap_install": [c.ref for c in root if not c.remove and c.source == "snap"],
     }

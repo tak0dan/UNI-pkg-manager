@@ -12,6 +12,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 
+from . import native, system
 from . import actions
 from . import appimage
 from . import categories
@@ -33,7 +34,7 @@ ORDER_LABELS = {
     "arch-first": "Pacman → AUR → Flatpak → AppImage → Snap  (official Arch packages first)",
     "pacman-flatpak": "Pacman → Flatpak → AppImage → AUR → Snap  (safest first)",
 }
-DEFAULT_ORDER = SOURCES if WINDOWS else ORDERS["aur-first"]
+DEFAULT_ORDER = SOURCES                    # already in the preferred order for this system
 
 
 def source_order(cfg: dict) -> tuple:
@@ -161,9 +162,12 @@ class App:
 def load_config() -> dict:
     try:
         with open(CONFIG_PATH) as f:
-            return json.load(f)
+            cfg = json.load(f)
     except (OSError, ValueError):
-        return {}
+        cfg = {}
+    if isinstance(cfg, dict):
+        prefs.adopt_new_sources(cfg)                     # a package manager installed since last time
+    return cfg
 
 
 def save_config(cfg: dict) -> None:
@@ -197,7 +201,7 @@ def set_service(on: bool) -> bool:
     return bool(r and r.returncode == 0)
 
 
-SOURCE_LABEL = {"winget": "winget", "msstore": "Microsoft Store", "aur": "AUR", "pacman": "Pacman", "flatpak": "Flathub", "appimage": "AppImage", "snap": "Snap"}
+SOURCE_LABEL = {"winget": "winget", "msstore": "Microsoft Store", "aur": "AUR", **native.LABELS, "flatpak": "Flathub", "appimage": "AppImage", "snap": "Snap"}
 
 
 def _age(hours) -> str:
@@ -286,11 +290,15 @@ def msstore_search(query: str) -> list:
     return out
 
 
-def installed_pacman(fresh=False) -> set:
-    t, v = _cache.get("pac", (0, set()))
+def installed_native(fresh=False) -> set:
+    """Names of the packages the distribution's own manager has installed."""
+    kind = system.native()
+    if not kind:
+        return set()
+    t, v = _cache.get("native", (0, set()))
     if fresh or time.time() - t > 30:
-        v = set(_run(["pacman", "-Qq"]).split())
-        _cache["pac"] = (time.time(), v)
+        v = set(_run(["pacman", "-Qq"]).split()) if kind == "pacman" else native.installed(kind)
+        _cache["native"] = (time.time(), v)
     return v
 
 
@@ -336,7 +344,7 @@ def refresh_installed():
         _cache.pop("winget", None)
         _cache.pop("fp", None)
         return
-    installed_pacman(True)
+    installed_native(True)
     installed_flatpak(True)
     windows_pkgs(True)
 
@@ -360,7 +368,7 @@ def _pkg(row, hp, hf) -> Pkg:
 
 
 def rows_to_apps(rows, source: str | None = None, limit: int = 150) -> list:
-    hp, hf = installed_pacman(), installed_flatpak()
+    hp, hf = installed_native(), installed_flatpak()
     groups: dict = {}
     order: list = []
     for r in rows:
@@ -485,7 +493,7 @@ def resolve(names: list) -> list:
     if not index.exists():
         raise NoCatalog()
     rows = index.by_names(names)
-    hp, hf = installed_pacman(), installed_flatpak()
+    hp, hf = installed_native(), installed_flatpak()
     by_name: dict = {}
     for r in rows:
         cur = by_name.get(r["name_l"])
@@ -562,7 +570,7 @@ def related(base: str) -> list:
     """AUR variants of an app, straight from the catalog: base, base-bin, base-git, base-beta-bin ..."""
     suf = "|".join(re.escape(x.lstrip("-")) for x in VARIANT_SUFFIXES + ("-esr", "-stable", "-lts", "-qt", "-gtk"))
     pat = re.compile(rf"^{re.escape(base)}(-({suf}))*$")
-    hp, hf = installed_pacman(), installed_flatpak()
+    hp, hf = installed_native(), installed_flatpak()
     out = [_pkg(r, hp, hf) for r in index.search(base, 800) if r["source"] == "aur" and pat.match(r["name"])]
     out.sort(key=lambda p: (p.name != base, p.name.endswith("-git"), p.name.endswith("-bin"), -p.votes, p.name))
     return out[:40]
@@ -601,8 +609,13 @@ def run_command_for(p: Pkg) -> str:
                 return windows.run_command(e)
         return "wine start /unix <program.exe>"
     if p.installed:
-        for line in _run(["pacman", "-Ql", p.name]).splitlines():
-            parts = line.split()
+        kind = system.native()
+        if kind and kind != "pacman":
+            paths = [f"{p.name} {path}" for path in native.files(kind, p.name)]
+        else:
+            paths = _run(["pacman", "-Ql", p.name]).splitlines()
+        for line in paths:
+            parts = line.split(" ", 1)
             if len(parts) == 2 and parts[1].startswith("/usr/bin/") and not parts[1].endswith("/"):
                 return os.path.basename(parts[1])
     return p.name
@@ -619,6 +632,8 @@ def command_for(p: Pkg, remove: bool = False) -> str:
         return f"uni appimage {'remove' if remove else 'install'} {p.app_id}"
     if p.source == "snap":
         return f"sudo snap {'remove' if remove else 'install'} {p.name}"
+    if p.source in ("apt", "dnf", "zypper"):
+        return f"sudo {p.source} {'remove' if remove else 'install'} {p.name}"
     if p.source == "pacman":
         return f"sudo pacman -{'Rns' if remove else 'S'} {p.name}"
     if p.source == "aur":
@@ -639,12 +654,16 @@ def list_updates() -> dict:
             found[source] = [f"{r.get('Name', r['Id'])}  {r.get('Version', '')} -> {r.get('Available', '')}"
                              for r in rows if r.get("Available")]
         return found
-    out = {"pacman": [], "aur": [], "flatpak": []}
-    if shutil.which("checkupdates"):
-        out["pacman"] = [l for l in _run(["checkupdates"], 90).splitlines() if l.strip()]
-    else:
-        out["pacman"] = [l for l in _run(["pacman", "-Qu"], 30).splitlines() if l.strip()]
-    helper = next((h for h in ("paru", "yay") if shutil.which(h)), None)
+    kind = system.native()
+    out = {kind or "pacman": [], "aur": [], "flatpak": []}
+    if kind == "pacman":
+        if shutil.which("checkupdates"):
+            out["pacman"] = [l for l in _run(["checkupdates"], 90).splitlines() if l.strip()]
+        else:
+            out["pacman"] = [l for l in _run(["pacman", "-Qu"], 30).splitlines() if l.strip()]
+    elif kind:
+        out[kind] = native.updates(kind)
+    helper = actions.aur_helper()
     if helper:
         out["aur"] = [l for l in _run([helper, "-Qua"], 90).splitlines() if l.strip()]
     if shutil.which("flatpak"):
@@ -716,22 +735,32 @@ def list_installed(apps_only: bool = True) -> list:
         for fid in sorted(installed_flatpak(True)):
             out.append(Pkg(name=fid.rsplit(".", 1)[-1], source="flatpak", app_id=fid, repo="flathub", installed=True))
         return sorted(out, key=lambda p: p.label.lower())
-    infos = _pacman_infos()
-    foreign = set(_run(["pacman", "-Qmq"]).split())
-    explicit = set(_run(["pacman", "-Qeq"]).split())
+    kind = system.native()
+    if kind == "pacman":
+        infos = _pacman_infos()
+        foreign = set(_run(["pacman", "-Qmq"]).split())
+        explicit = set(_run(["pacman", "-Qeq"]).split())
+    else:
+        infos = native.infos(kind) if kind else {}
+        foreign = set()
+        explicit = native.explicit(kind) if kind else set()
     icons = {}
     if apps_only:
         entries = _desktop_entries()
-        out = _run(["pacman", "-Qo", *entries.keys()], 60) if entries else ""
-        for m in re.finditer(r"^(\S+) is owned by (\S+) ", out, re.M):
-            icons.setdefault(m.group(2), entries.get(m.group(1), ""))
+        if kind == "pacman":
+            out = _run(["pacman", "-Qo", *entries.keys()], 60) if entries else ""
+            for m in re.finditer(r"^(\S+) is owned by (\S+) ", out, re.M):
+                icons.setdefault(m.group(2), entries.get(m.group(1), ""))
+        elif kind:
+            for name, path in native.owners(kind, list(entries)).items():
+                icons.setdefault(name, entries.get(path, ""))
         names = [n for n in sorted(explicit) if n in icons]
     else:
         names = sorted(explicit)
     pkgs = []
     for n in names:
         ver, desc = infos.get(n, ("", ""))
-        pkgs.append(Pkg(name=n, source="aur" if n in foreign else "pacman", installed=True, version=ver, desc=desc, icon=icons.get(n, "")))
+        pkgs.append(Pkg(name=n, source="aur" if n in foreign else kind, installed=True, version=ver, desc=desc, icon=icons.get(n, "")))
     for fid in sorted(installed_flatpak(True)):
         pkgs.append(Pkg(name=fid.rsplit(".", 1)[-1], source="flatpak", app_id=fid, repo="flathub", installed=True, icon=fid))
     for p in windows_pkgs(True):

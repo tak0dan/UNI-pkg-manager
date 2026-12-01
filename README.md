@@ -9,6 +9,9 @@ uni --as apt install discord  # apt syntax, resolved through your hierarchy
 uni --as flatpak install com.discordapp.Discord --dry-run
 ```
 
+Type `uni` (or `sunstore`) with nothing after it: it shows the commands and how to open the graphical
+store, waits for **Enter**, then opens the terminal store. In a script it only prints the text.
+
 Design notes: [UNI_DESIGN.md](UNI_DESIGN.md).
 
 ## UNI is the engine
@@ -17,12 +20,15 @@ Everything an app store does lives here, in `uni.engine`, with no window needed:
 
 | | |
 |---|---|
-| Catalogue and search | an instant local index: repositories, AUR, Flathub, AppImage; on Windows, winget's index (Microsoft Store searched live) |
+| Catalogue and search | an instant local index: the distribution's repositories (pacman, apt, dnf or zypper), AUR, Flathub, AppImage; on Windows, winget's index (Microsoft Store searched live) |
 | Categories | 12 categories, 69 subcategories, from the freedesktop.org menu specification |
 | Add-ons | themes, icons, cursors, wallpapers, widgets and more from the KDE Store, unpacked safely |
 | Widgets | list, turn on and off: KDE Plasma, Xfce panel plugins, GNOME extensions, Windows widget programs, Conky and Windfall |
 | Profiles and settings | save, export and import your settings, themes and app list |
 | Planning | the fewest commands for a queue; one privileged helper call for what needs root |
+| Windows programs on Linux | every Wine and Proton build found (system, Steam, Lutris, Bottles, Heroic) and existing prefixes |
+| System detection | the base and the managers present, again after every installation and update |
+| Store updates | asks the AUR on Arch bases, GitHub releases elsewhere |
 | Terminal store | `uni store` |
 
 [Sunshine Store](https://github.com/tak0dan/sunshine-store) is the graphical front end on top of it.
@@ -56,11 +62,19 @@ irm https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.ps1 |
 git clone https://github.com/tak0dan/UNI-pkg-manager && cd UNI-pkg-manager && makepkg -si
 ```
 
-**Other distributions**: installs into an isolated environment with `pipx`.
+**Debian, Ubuntu, Fedora, openSUSE and their derivatives**:
 
 ```sh
-pipx install git+https://github.com/tak0dan/UNI-pkg-manager.git
+curl -fsSL https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.sh | sh
 ```
+
+It installs UNI into its own environment under `~/.local/share/uni`, installs only the system packages
+that are missing, and adds the small root helper for your base. Run the same line again to update.
+Set `UNI_YES=1` for an unattended installation. Needs Python 3.11 or newer.
+
+Which sources you get depends on the system's base and on the managers it really has: the native one
+(pacman with the AUR, apt, dnf or zypper), plus Flatpak and Snap when installed, AppImage and Wine.
+A `pacman` command on a Debian system (the game) is not mistaken for a package manager.
 
 Check it works:
 
@@ -68,7 +82,9 @@ Check it works:
 uni detect
 ```
 
-Uninstall: `sudo pacman -R uni-pkg-git` on Arch, or `pipx uninstall uni-pkg` otherwise.
+Uninstall: `sudo pacman -R uni-pkg-git` on Arch. On other distributions: `rm -rf ~/.local/share/uni
+~/.local/bin/uni ~/.local/bin/sunstore` and `sudo rm /usr/lib/uni/sunstore-helper
+/usr/share/polkit-1/actions/io.github.tak0dan.uni.packages.policy`.
 
 `uni` and `sunstore` are the same program; use whichever name you like.
 
