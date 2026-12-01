@@ -8,14 +8,17 @@ url="https://github.com/tak0dan/UNI-pkg-manager"
 license=('GPL-3.0-or-later')
 depends=('python' 'python-rapidfuzz' 'python-textual' 'python-rich' 'polkit' 'libarchive')
 makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')
-provides=('uni-pkg')
+provides=("uni-pkg=${pkgver%.r*}")       # the engine's own version, without the development suffix
 conflicts=('uni-pkg')
 source=("$pkgname::git+$url")
 sha256sums=('SKIP')
 
 pkgver() {
   cd "$pkgname"
-  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+  local version
+  version=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' uni/__init__.py)
+  [ -n "$version" ] || { echo "no version in uni/__init__.py" >&2; return 1; }
+  printf '%s.r%s.g%s' "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
 build() {
@@ -34,4 +37,6 @@ package() {
   ln -sf uni "$pkgdir/usr/bin/sunstore"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  # a build folder with a default ACL would otherwise leave files only root can read
+  chmod -R u=rwX,go=rX "$pkgdir"
 }
