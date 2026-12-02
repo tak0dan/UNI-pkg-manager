@@ -28,7 +28,7 @@ Everything an app store does lives here, in `uni.engine`, with no window needed:
 | Planning | the fewest commands for a queue; one privileged helper call for what needs root |
 | Windows programs on Linux | every Wine and Proton build found (system, Steam, Lutris, Bottles, Heroic) and existing prefixes |
 | System detection | the base and the managers present, again after every installation and update |
-| Store updates | asks the AUR on Arch bases, GitHub releases elsewhere |
+| Store updates | asks the AUR on Arch bases, the newest release tag elsewhere |
 | Command line | `uni`, `sunstore`, `uni cli ...`, `uni-cli ...` |
 
 UNI is the engine: a library and a command line. [Sunshine Store](https://github.com/tak0dan/sunshine-store)

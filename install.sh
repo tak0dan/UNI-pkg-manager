@@ -5,6 +5,13 @@
 #   curl -fsSL https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.sh | sh
 #
 # Running it again updates UNI. Each run detects the system's base and package managers again.
+# A new version is built next to the old one and switched in only after it works, so a failed or
+# interrupted installation leaves the previous one in place. An older version never replaces a newer
+# one unless UNI_ALLOW_DOWNGRADE=1.
+# UNI_EXTRA_PACKAGES adds Python packages to UNI's environment; UNI_ENGINE_CHECK names a front end's
+# enginever.py that the new version has to satisfy.
+# The next line tells the Sunshine Store installer what this script can do. Keep it.
+# uni-installer-features: staged, engine-check
 # UNI goes into its own Python environment under ~/.local/share/uni. Root is only used to install
 # missing system packages and the small helper that asks for your password through polkit.
 # The newest release is installed. Set UNI_REF to install another branch or tag, UNI_SOURCE to install from a folder.
@@ -107,15 +114,68 @@ print(max(good, key=lambda n: [int(x) for x in n.lstrip("v").split(".")]))') ||
         source=https://github.com/tak0dan/UNI-pkg-manager/archive/$ref.tar.gz
     fi
 
+    # ---- build the new environment beside the old one; $venv is a link that is switched at the end
     say "Installing UNI into $venv"
-    [ -x "$venv/bin/python" ] || "$python" -m venv "$venv"
-    "$venv/bin/python" -m pip install --quiet --disable-pip-version-check --upgrade --force-reinstall "$source"
-    mkdir -p "$bin"
+    root=$data/uni
+    mkdir -p "$root" "$bin"
+    stage=$(mktemp -d "$root/v-XXXXXX")
+    committed=
+    previous=
+    cleanup() {
+        if [ -z "$committed" ]; then
+            # stopped between the two renames of the switch: put the previous one back
+            if [ -n "$previous" ] && [ ! -e "$venv" ] && [ ! -L "$venv" ]; then mv "$root/$previous" "$venv"; fi
+            rm -rf "$stage"
+        fi
+    }
+    trap cleanup EXIT
+    trap 'exit 130' HUP INT TERM
+    "$python" -m venv "$stage"
+    chmod 755 "$stage"
+    # The new environment starts empty: an installed Sunshine Store keeps its toolkit and its minimum.
+    extras=${UNI_EXTRA_PACKAGES:-} check=${UNI_ENGINE_CHECK:-}
+    store=$data/sunshine-store/app
+    if [ -f "$store/app.py" ]; then
+        case " $extras " in *" PyQt6 "*) ;; *) extras="$extras PyQt6" ;; esac
+        if [ -z "$check" ] && [ -f "$store/enginever.py" ]; then check=$store/enginever.py; fi
+        if [ -f "$store/tui.py" ]; then extras="$extras textual rich"; fi      # its terminal front end
+    fi
+    # word splitting is wanted: extras is a list of package names
+    "$stage/bin/python" -m pip install --quiet --disable-pip-version-check "$source" $extras
+    new=$("$stage/bin/python" -I -c 'import uni; print(uni.__version__)') || die "the new UNI does not start"
+    if [ -n "$check" ]; then
+        "$stage/bin/python" -I -B "$check" check "$new" || die "UNI $new is too old for this program"
+    fi
+    old=$("$venv/bin/python" -I -c 'import uni; print(uni.__version__)' 2>/dev/null) || old=
+    if [ -n "$old" ] && [ -z "${UNI_ALLOW_DOWNGRADE:-}" ] && "$stage/bin/python" -I -c '
+import re, sys
+def key(v):
+    n = [int(x) for x in re.match(r"[0-9]+(\.[0-9]+)*", v).group().split(".")]
+    return n + [0] * (6 - len(n))
+sys.exit(not key(sys.argv[1]) > key(sys.argv[2]))' "$old" "$new"; then
+        say "Keeping the installed UNI $old, which is newer than $new"
+    else
+        if [ -L "$venv" ]; then
+            previous=$(readlink "$venv")
+        elif [ -e "$venv" ]; then               # an installation made before the link: keep it as the previous one
+            previous=v-before-$$
+            mv "$venv" "$root/$previous"
+        fi
+        rm -f "$venv.new"
+        if ! { ln -s "${stage##*/}" "$venv.new" && mv -T "$venv.new" "$venv"; }; then
+            [ -e "$venv" ] || [ -z "$previous" ] || mv "$root/$previous" "$venv"
+            die "could not switch to the new version"
+        fi
+        committed=1
+        for dir in "$root"/v-*; do              # only the new and the previous one stay
+            case ${dir##*/} in "${stage##*/}"|"${previous##*/}") ;; *) rm -rf "$dir" ;; esac
+        done
+    fi
     ln -sf "$venv/bin/uni" "$bin/uni"
     ln -sf "$venv/bin/sunstore" "$bin/sunstore"
     [ ! -x "$venv/bin/uni-cli" ] || ln -sf "$venv/bin/uni-cli" "$bin/uni-cli"     # releases up to 0.5 have no uni-cli
     # a restrictive umask or a default ACL (or a run through sudo) must not leave files their user cannot read
-    chmod -R a+rX "$venv"
+    chmod -R a+rX "$venv/."
 
     # ---- the root helper: lets one password cover a whole queue
     engine=$("$venv/bin/python" -c 'import os, uni.engine as e; print(os.path.dirname(e.__file__))')
@@ -126,7 +186,6 @@ print(max(good, key=lambda n: [int(x) for x in n.lstrip("v").split(".")]))') ||
         [ -x "$p" ] && { root_python=$p; break; }
     done
     if [ -n "$root_python" ] && command -v pkexec >/dev/null 2>&1 && [ -z "${UNI_NO_HELPER:-}" ]; then
-        say "Installing the privileged helper (asks for your password)"
         policy=$(mktemp)
         helper=$(mktemp)
         sed "1s|.*|#!$root_python -I|" "$engine/helper.py" > "$helper"
@@ -136,11 +195,18 @@ print(max(good, key=lambda n: [int(x) for x in n.lstrip("v").split(".")]))') ||
             "$python" -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
                 "https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/$ref/packaging/io.github.tak0dan.uni.packages.policy" "$policy"
         fi
-        if as_root install -d -m755 /usr/lib/uni && as_root chmod a+rx /usr/lib/uni &&
-           as_root install -Dm755 "$helper" /usr/lib/uni/sunstore-helper &&
-           as_root install -Dm644 "$policy" /usr/share/polkit-1/actions/io.github.tak0dan.uni.packages.policy; then :
+        # compared by Python: a small openSUSE has no cmp
+        if "$python" -I -c 'import filecmp, sys; a = sys.argv[1:]; sys.exit(not all(filecmp.cmp(x, y, False) for x, y in (a[:2], a[2:])))' \
+               "$helper" /usr/lib/uni/sunstore-helper "$policy" /usr/share/polkit-1/actions/io.github.tak0dan.uni.packages.policy 2>/dev/null; then
+            :                                   # unchanged: no reason to ask for a password
         else
-            echo "    not installed; UNI still works and asks for the password for each command"
+            say "Installing the privileged helper (asks for your password)"
+            if as_root install -d -m755 /usr/lib/uni && as_root chmod a+rx /usr/lib/uni &&
+               as_root install -Dm755 "$helper" /usr/lib/uni/sunstore-helper &&
+               as_root install -Dm644 "$policy" /usr/share/polkit-1/actions/io.github.tak0dan.uni.packages.policy; then :
+            else
+                echo "    not installed; UNI still works and asks for the password for each command"
+            fi
         fi
         rm -f "$policy" "$helper"
     fi
