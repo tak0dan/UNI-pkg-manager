@@ -13,7 +13,7 @@
 # The next line tells the Sunshine Store installer what this script can do. Keep it.
 # uni-installer-features: staged, engine-check
 # UNI goes into its own Python environment under ~/.local/share/uni. Root is only used to install
-# missing system packages and the small helper that asks for your password through polkit.
+# missing system packages (Python, and npm and pip for those package sources) and the small helper that asks for your password through polkit.
 # The newest release is installed. Set UNI_REF to install another branch or tag, UNI_SOURCE to install from a folder.
 # UNI_YES=1 answers yes to the package manager, for installations nobody is watching.
 
@@ -81,25 +81,43 @@ main() {
         pkg)    find_python >/dev/null || wanted="python"
                 need bsdtar bsdtar ;;
     esac
-    if [ -n "$wanted" ]; then
-        say "Installing missing system packages:$wanted"
+    install_system() {      # install_system "PACKAGE..."
+        say "Installing missing system packages:$1"
         # "curl | sh" leaves no keyboard on standard input, so questions are answered on the terminal
         if (: </dev/tty) 2>/dev/null; then tty=/dev/tty; else tty=/dev/stdin; fi
         yes=; quiet=
         if [ -n "${UNI_YES:-}" ]; then yes=-y; quiet=--non-interactive; tty=/dev/null; fi
         case $base in
-            apt)    as_root apt-get update; as_root apt-get install $yes $wanted <"$tty" ;;
-            dnf)    as_root dnf install $yes $wanted <"$tty" ;;
-            zypper) as_root zypper $quiet install $wanted <"$tty" ;;
-            xbps)   as_root xbps-install -S $yes $wanted <"$tty" ;;
-            pkg)    pkg install $yes $wanted <"$tty" ;;
+            apt)    as_root apt-get update && as_root apt-get install $yes $1 <"$tty" ;;
+            dnf)    as_root dnf install $yes $1 <"$tty" ;;
+            zypper) as_root zypper $quiet install $1 <"$tty" ;;
+            xbps)   as_root xbps-install -S $yes $1 <"$tty" ;;
+            pkg)    pkg install $yes $1 <"$tty" ;;
         esac
-    fi
+    }
+    [ -z "$wanted" ] || install_system "$wanted"
     # openSUSE Tumbleweed ships pkexec in a package of its own; elsewhere it came with polkit above
     if [ "$base" = zypper ] && ! command -v pkexec >/dev/null 2>&1; then
         as_root zypper ${quiet:-} install pkexec <"${tty:-/dev/tty}" || true
     fi
     python=$(find_python) || die "Python 3.11 or newer with venv is needed; this distribution release may be too old"
+
+    # npm and pip, for UNI's language sources. Asked for separately: UNI works without them, so a
+    # refusal or a conflict (a Node.js from elsewhere) does not stop the installation.
+    wanted=
+    case $base in
+        apt|dnf|zypper) npm=npm pip=python3-pip ;;
+        xbps)           npm=nodejs pip=python3-pip ;;
+        pkg)            npm=npm pip=python-pip ;;
+        *)              npm= ;;
+    esac
+    if [ -n "$npm" ]; then
+        command -v npm >/dev/null 2>&1 || wanted="$wanted $npm"
+        "$python" -I -m pip --version >/dev/null 2>&1 || wanted="$wanted $pip"
+    fi
+    if [ -n "$wanted" ]; then
+        install_system "$wanted" || echo "    not installed:$wanted (the npm and pip sources stay unavailable until they are)"
+    fi
 
     if [ -z "$source" ]; then
         if [ -z "$ref" ]; then          # git's own listing of tags; plain version tags only, no version is written here
