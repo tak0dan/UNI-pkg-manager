@@ -1,6 +1,6 @@
-"""The engine's commands: the terminal store and everything a front end can do.
+"""The engine's commands: everything a front end can do.
 
-  uni store                                the full store in the terminal
+  uni store                                open Sunshine Store in the terminal (when it is installed)
   uni catalog refresh [--force] | status | search WORDS... | tick
   uni addons kinds | browse KIND [--search TEXT] | install KIND ID [--file N] | remove ID | list
   uni widgets [list] | enable ID | disable ID [--system NAME]
@@ -21,7 +21,7 @@ NAMES = ("store", "catalog", "addons", "widgets", "news", "profile", "appimage",
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="uni")
     sub = p.add_subparsers(dest="command", required=True)
-    sub.add_parser("store")
+    sub.add_parser("store")      # listed for --help; main() hands it to the store before parsing
     c = sub.add_parser("catalog").add_subparsers(dest="action", required=True)
     c.add_parser("refresh").add_argument("--force", action="store_true")
     c.add_parser("status")
@@ -142,14 +142,14 @@ def main(argv: list[str]) -> int:
         from . import windows
 
         return windows.main(argv[1:])
+    if argv[:1] == ["store"]:
+        from . import browser
+
+        return browser.main(argv[1:])
     try:
         args = _parser().parse_args(argv)
     except SystemExit as exc:
         return int(exc.code or 0)
-    if args.command == "store":
-        from . import browser
-
-        return browser.main([])
     if args.command == "widgets":
         return _widgets(args)
     if args.command == "catalog":

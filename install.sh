@@ -113,6 +113,9 @@ print(max(good, key=lambda n: [int(x) for x in n.lstrip("v").split(".")]))') ||
     mkdir -p "$bin"
     ln -sf "$venv/bin/uni" "$bin/uni"
     ln -sf "$venv/bin/sunstore" "$bin/sunstore"
+    [ ! -x "$venv/bin/uni-cli" ] || ln -sf "$venv/bin/uni-cli" "$bin/uni-cli"     # releases up to 0.5 have no uni-cli
+    # a restrictive umask or a default ACL (or a run through sudo) must not leave files their user cannot read
+    chmod -R a+rX "$venv"
 
     # ---- the root helper: lets one password cover a whole queue
     engine=$("$venv/bin/python" -c 'import os, uni.engine as e; print(os.path.dirname(e.__file__))')
@@ -133,7 +136,8 @@ print(max(good, key=lambda n: [int(x) for x in n.lstrip("v").split(".")]))') ||
             "$python" -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
                 "https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/$ref/packaging/io.github.tak0dan.uni.packages.policy" "$policy"
         fi
-        if as_root install -Dm755 "$helper" /usr/lib/uni/sunstore-helper &&
+        if as_root install -d -m755 /usr/lib/uni && as_root chmod a+rx /usr/lib/uni &&
+           as_root install -Dm755 "$helper" /usr/lib/uni/sunstore-helper &&
            as_root install -Dm644 "$policy" /usr/share/polkit-1/actions/io.github.tak0dan.uni.packages.policy; then :
         else
             echo "    not installed; UNI still works and asks for the password for each command"

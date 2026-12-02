@@ -309,7 +309,7 @@
                 if ($path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $hit = $true }
             }
             # The venv's python.exe starts the real Python as a child; only its command line shows uni.
-            if (-not $hit -and $p.Name -match '^(python|pythonw|py|uni|sunstore)[0-9.]*(\.exe)?$') {
+            if (-not $hit -and $p.Name -match '^(python|pythonw|py|uni|uni-cli|sunstore)[0-9.]*(\.exe)?$') {
                 foreach ($prefix in $mentioned) {
                     if ($line.IndexOf($prefix, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $hit = $true }
                 }
@@ -317,7 +317,7 @@
             if (-not $hit) { continue }
             $program = 'a Python program that runs from uni'
             if ($line -match 'sunshine-store\\app\\app\.py') { $program = 'Sunshine Store' }
-            elseif ($line -match '\\(uni|sunstore)(\.exe)?"?(\s|$)') { $program = 'uni (the terminal tool or terminal store)' }
+            elseif ($line -match '\\(uni|uni-cli|sunstore)(\.exe)?"?(\s|$)') { $program = 'uni (the terminal tool)' }
             "$program [$($p.Name), process $($p.ProcessId)]"
         }
     }
@@ -505,7 +505,7 @@
 
     function Test-Environment([string[]]$extras) {
         $python = Join-Path $staged 'Scripts\python.exe'
-        $check = Invoke-Native $python @('-I', '-c', 'import uni.cli, rapidfuzz, textual, rich')
+        $check = Invoke-Native $python @('-I', '-c', 'import uni.cli, rapidfuzz, rich')
         if ($check.Code -ne 0) { throw "The new environment does not work: $($check.Lines -join [Environment]::NewLine)" }
         if ($extras -match '^PyQt6') {
             $check = Invoke-Native $python @('-I', '-c', 'from PyQt6.QtWidgets import QApplication')
@@ -643,6 +643,8 @@
         $extras = @("$env:UNI_EXTRA_PACKAGES" -split '[\s;]+' | Where-Object { $_ })
         $hadQt = (Test-Path -LiteralPath (Join-Path $storeApp 'app.py')) -or (Test-Path -LiteralPath (Join-Path $venv 'Lib\site-packages\PyQt6'))
         if ($hadQt -and -not ($extras -match '^PyQt6')) { $extras += 'PyQt6' }
+        # The store's terminal interface needs textual, which UNI itself does not.
+        if ((Test-Path -LiteralPath (Join-Path $storeApp 'tui.py')) -and -not ($extras -match '^textual')) { $extras += 'textual' }
 
         Write-Step "Installing uni into $venv"
         New-Environment $pythons $source $extras
@@ -654,7 +656,8 @@
         $undo = Switch-Environment
         try {
             [void][IO.Directory]::CreateDirectory($bin)
-            foreach ($name in 'uni', 'sunstore') {
+            foreach ($name in 'uni', 'sunstore', 'uni-cli') {
+                if (-not (Test-Path -LiteralPath (Join-Path $venv "Scripts\$name.exe"))) { continue }    # releases up to 0.5 have no uni-cli
                 Write-Shim (Join-Path $bin "$name.cmd") "@echo off`r`n`"%~dp0..\venv\Scripts\$name.exe`" %*`r`n"
             }
             $check = Invoke-Native (Join-Path $venv 'Scripts\python.exe') @('-I', '-c', 'import uni.cli')

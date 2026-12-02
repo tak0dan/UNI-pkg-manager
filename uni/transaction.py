@@ -8,8 +8,8 @@
   package manager is bootstrapped via another manager, then from source).
 
 Two runners share these rules: `execute` for plain terminals (native output and
-prompts go straight to the terminal) and `arun` for the TUI (output streams into
-the log view; helpers that must prompt get the terminal handed over).
+prompts go straight to the terminal) and `arun` for a front end that keeps the
+output (it streams to `emit`; helpers that must prompt get the terminal handed over).
 """
 
 from __future__ import annotations
@@ -145,7 +145,7 @@ async def _stream(argv: list[str], emit: Callable[[str], None]) -> int:
 
 async def arun(steps: list[Step], cfg: dict, label: str, emit: Callable[[str], None],
                suspend: Callable[[list[str]], int]) -> int:
-    """TUI runner. `suspend(argv)` runs a command with the terminal handed over and returns its code."""
+    """Capturing runner. `suspend(argv)` runs a command with the terminal handed over and returns its code."""
     for step in steps:
         check_safe(step)
     sudo = cfg["general"]["sudo"]

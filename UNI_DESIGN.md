@@ -158,6 +158,9 @@ Modes can be mixed per syntax via `route = [...]`.
 
 ## TUI
 
+> Since the split, the terminal interface belongs to Sunshine Store; UNI is the library and the
+> command line. What follows is the original design.
+
 Inspired by rhino-pkg: a dynamic terminal UI rather than line-by-line output.
 
 - **Textual** (Rich team) for panes, live-filtering lists, keybindings.

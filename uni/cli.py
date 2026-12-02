@@ -1,4 +1,4 @@
-"""Entry point: wires config, detection, resolution, the TUI and transactions together."""
+"""Entry point: wires config, detection, resolution, questions and transactions together."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from .transaction import UnsafeCommand, execute
 USAGE = """usage:
   uni install NAME...   uni remove NAME...   uni search TERM...
   uni detect            uni log [-n COUNT]
+  uni cli ...           the same commands (also: uni-cli ...)
   (`sunstore` is the same program; pacman, apt, dnf, zypper, flatpak, winget, choco, scoop and brew
   syntax also work. The syntax and the spelling of a name only say which program you mean: the
   source comes from your priority list, unless you name one with --from SOURCE.)"""
@@ -287,7 +288,7 @@ def _run_transaction(intent: Intent, ctx: resolver.Context, cfg: dict) -> int:
     interactive = (sys.stdin.isatty() and sys.stdout.isatty()
                    and not (intent.yes or intent.json_out or intent.dry_run))
     if interactive:
-        from .tui import Job, run_job
+        from . import interactive as questions
 
         outcome: dict = {}
 
@@ -297,21 +298,13 @@ def _run_transaction(intent: Intent, ctx: resolver.Context, cfg: dict) -> int:
             record({"type": "transaction", "op": intent.op, "syntax": intent.syntax,
                     "resolved": [c.describe() for _, c in plan.items], "rc": rc, "log": path})
 
-        rc = run_job(Job(draft=d, ctx=ctx, cfg=cfg, on_done=on_done))
-        # The interface draws on its own screen, which disappears on exit. Say the outcome here,
-        # where it stays in the terminal.
+        rc = questions.run(d, ctx, cfg, confirm_foreign, on_done)
         if outcome:
             names = " ".join(c.ref for _, c in outcome["plan"].items)
-            if not outcome["plan"].steps:
-                print("nothing to do: every requested package is already installed")
-            elif outcome["rc"] == 0:
-                print(f"done: {intent.op} {names}")
-            else:
-                print(f"failed: {intent.op} {names} (exit {outcome['rc']})")
+            if outcome["plan"].steps:
+                print(f"done: {intent.op} {names}" if rc == 0 else f"failed: {intent.op} {names} (exit {rc})")
             if outcome["log"]:
                 print(f"full output: {outcome['log']}")
-        else:
-            print("not run: cancelled or refused; nothing was changed")
         return rc
 
     # Plain mode: no choices are made silently.
@@ -387,35 +380,30 @@ def full_usage() -> str:
     return f"{USAGE}\n\n{commands.HELP}\n\n{engine_cli.__doc__.strip()}"
 
 
-def gui_hint(which=shutil.which) -> str:
-    """How to open the graphical store, or how to get it when it is not installed."""
+def store_install_command() -> str:
+    """How to get (or update) Sunshine Store on this system."""
     from .engine import system
 
-    if which("sunshine-store"):
-        return "Graphical store:  sunshine-store"
     if sys.platform == "win32":
-        get = "irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex"
-    elif system.is_arch():
-        get = "paru -S sunshine-store"
-    else:
-        get = "curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"
-    return f"Graphical store:  sunshine-store   (not installed yet; to install it: {get})"
+        return "irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex"
+    if system.is_arch():
+        return "paru -S sunshine-store"
+    return "curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"
 
 
-def _welcome(prog: str) -> int:
-    """`uni` or `sunstore` with nothing after it: say what can be typed, then open the terminal store."""
-    from .engine import cli as engine_cli
+def gui_hint(which=shutil.which) -> str:
+    """How to open the store (window and terminal), or how to get it when it is not installed."""
+    if which("sunshine-store"):
+        return "Sunshine Store:   sunshine-store   (in the terminal: uni store)"
+    return f"Sunshine Store:   not installed yet; to install it: {store_install_command()}"
 
+
+def _welcome() -> int:
+    """`uni`, `sunstore` or `uni cli` with nothing after it: say what can be typed."""
+    print(f"uni {__version__}: one command line for every package manager on this computer\n")
     print(full_usage())
     print(f"\n{gui_hint()}")
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        return EXIT_OK                       # in a script there is nobody to press Enter
-    try:
-        input(f"\nPress [ENTER] to open the terminal store (Ctrl+C to stay in the shell)... ")
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return EXIT_OK
-    return engine_cli.main(["store"])
+    return EXIT_OK
 
 
 def main(argv: list[str] | None = None, prog: str | None = None) -> int:
@@ -425,6 +413,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     as_syntax, argv = _take_option(list(argv), "--as")
     config_path, argv = _take_option(argv, "--config")
     prog = prog or "uni"
+    cli_name = prog.lower().removesuffix(".exe") == "uni-cli"      # not a foreign syntax called "cli"
+    if cli_name:
+        prog = "uni"
+    if argv[:1] == ["cli"] and (cli_name or not prog.startswith("uni-")):
+        argv = argv[1:]
     if argv and argv[0] in ("-h", "--help", "help"):
         print(full_usage())
         return EXIT_OK
@@ -446,7 +439,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
 
     system.rescan_after_update()             # after an installation or update, the package managers are detected again
     if syntax == "uni" and not argv and not prog.startswith("uni-"):
-        return _welcome(prog)
+        return _welcome()
     # -v belongs to uni itself; foreign syntaxes keep their own -v.
     verbose, argv = _take_flag(argv, "--verbose") if syntax != "uni" else _take_flag(argv, "-v", "--verbose")
 
