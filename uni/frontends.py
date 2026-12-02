@@ -1,4 +1,4 @@
-"""Syntax frontends: parse apt/dnf/pacman/zypper/flatpak/uni argv into an Intent.
+"""Syntax frontends: parse apt/dnf/pacman/zypper/flatpak/winget/choco/scoop/brew/uni argv into an Intent.
 
 Anything a frontend cannot map exactly (unknown flags, manager-only commands
 such as `flatpak remote-add` or `pacman -Qdt`) becomes a Passthrough. uni never
@@ -13,12 +13,18 @@ from dataclasses import dataclass
 
 from .capabilities import PACMAN_REMOVE_LETTERS
 from .model import Intent, Invalid, Passthrough
+from .names import KNOWN_REMOTES
 
 ParseResult = Intent | Passthrough | Invalid
 
 # Every source that can be named with --<source> as shorthand for --from <source>.
 SOURCE_FLAGS = ("native", "pacman", "apt", "dnf", "zypper", "flatpak", "snap", "aur", "paru", "yay", "nix", "appimage",
-                "winget", "msstore", "choco", "scoop")
+                "winget", "msstore", "choco", "scoop", "brew")
+
+ALLOW_FOREIGN = "--allow-foreign-manager"
+# Arguments that name a file, a download or an operation of one manager: not a program's name.
+_FILE_SUFFIXES = (".deb", ".rpm", ".pkg.tar.zst", ".pkg.tar.xz", ".flatpakref", ".flatpak", ".appimage",
+                  ".msi", ".exe", ".msix", ".nupkg", ".json", ".rb", ".snap")
 
 
 @dataclass
@@ -38,7 +44,22 @@ def _is_uni_flag_value(args: list[str], i: int, ctx: ParseCtx) -> bool:
     return i + 1 < len(args) and args[i + 1] in ctx.known_sources
 
 
-def _scan(args, ctx, yes_flags, dry_flags, ignored=(), native_flags=None):
+def _native_only(syntax: str, term: str) -> bool:
+    """True when `term` only means something to the manager whose syntax it is written in."""
+    if "://" in term or term.startswith(("./", "../", "/", "~")) or term.lower().endswith(_FILE_SUFFIXES):
+        return True
+    if "*" in term or "?" in term:
+        return True
+    if syntax == "apt":
+        return term.endswith("-")  # `apt install foo-` removes foo
+    if syntax in ("dnf", "zypper"):
+        return term.startswith(("@", "pattern:", "patch:", "product:", "srcpackage:"))
+    if syntax == "flatpak":
+        return term.startswith("runtime/")
+    return False
+
+
+def _scan(args, ctx, yes_flags, dry_flags, ignored=(), native_flags=None, value_options=None, switch_hints=None):
     """Split args into positionals and uni-level options.
 
     Returns (positionals, options, unknown_flags). `--from` only counts as uni's
@@ -47,12 +68,44 @@ def _scan(args, ctx, yes_flags, dry_flags, ignored=(), native_flags=None):
     """
     pos: list[str] = []
     native_flags = native_flags or {}
+    value_options, switch_hints = value_options or {}, switch_hints or {}
     opts = {"source": None, "yes": False, "dry_run": False, "json": False, "accept": False, "error": None,
-            "flags": set()}
+            "flags": set(), "hints": {}, "term_hints": {}, "allow_foreign": False}
     unknown: list[str] = []
     i = 0
     while i < len(args):
         a = args[i]
+        name, eq, attached = a.partition("=")
+        if name in value_options:
+            kind = value_options[name]
+            value = attached if eq else (args[i + 1] if i + 1 < len(args) else "")
+            step = 1 if eq else 2
+            if not value or (not eq and value.startswith("-")):
+                unknown.append(a)  # e.g. `winget --version`: the native manager keeps it
+                i += 1
+                continue
+            if kind == "version":
+                opts["hints"]["version"] = value
+            elif kind == "source":
+                if value == "msstore":
+                    opts["hints"]["eco"] = "msstore"
+                elif value != "winget":
+                    unknown.append(a)
+            else:  # an option that carries the package name
+                pos.append(value)
+                if kind != "term":
+                    opts["term_hints"][value] = {"eco": kind}
+            i += step
+            continue
+        if a in switch_hints:
+            key, setting = switch_hints[a]
+            opts["hints"][key] = setting
+            i += 1
+            continue
+        if a == ALLOW_FOREIGN:
+            opts["allow_foreign"] = True
+            i += 1
+            continue
         if a == "--from" and not _is_uni_flag_value(args, i, ctx):
             unknown.append(a)  # flatpak's own --from FILE: the native manager keeps it
             i += 1
@@ -98,7 +151,8 @@ def _scan(args, ctx, yes_flags, dry_flags, ignored=(), native_flags=None):
     return pos, opts, unknown
 
 
-def _generic(syntax, ops, yes_flags, dry_flags, read_only, ignored=(), native_flags=None):
+def _generic(syntax, ops, yes_flags, dry_flags, read_only, ignored=(), native_flags=None, value_options=None,
+             switch_hints=None):
     """Frontend factory for apt/dnf/zypper/flatpak: `[flags] <op> [flags] <terms>`.
 
     `ops` maps a native verb to (unified op, flags the verb implies); `apt purge` is
@@ -106,7 +160,8 @@ def _generic(syntax, ops, yes_flags, dry_flags, read_only, ignored=(), native_fl
     """
 
     def parse(args: list[str], ctx: ParseCtx) -> ParseResult:
-        pos, opts, unknown = _scan(args, ctx, yes_flags, dry_flags, ignored, native_flags)
+        pos, opts, unknown = _scan(args, ctx, yes_flags, dry_flags, ignored, native_flags, value_options,
+                                   switch_hints)
         if opts["error"]:
             return Invalid(opts["error"])
         passthrough = _passthrough(syntax, args, read_only=bool(pos) and pos[0] in read_only)
@@ -114,22 +169,28 @@ def _generic(syntax, ops, yes_flags, dry_flags, read_only, ignored=(), native_fl
             return passthrough
         op, verb_flags = ops[pos[0]]
         terms = pos[1:]
-        if syntax == "flatpak" and op == "install" and len(terms) > 1 and terms[0] in ctx.remotes():
-            terms = terms[1:]  # `flatpak install flathub app`: the remote is implied by uni
-        if not terms:
+        if syntax == "flatpak" and op == "install" and len(terms) > 1 and "." not in terms[0] \
+                and "/" not in terms[0] and (terms[0] in KNOWN_REMOTES or terms[0] in ctx.remotes()):
+            # `flatpak install flathub app`. The usual names count even where flatpak is not installed.
+            opts["hints"]["remote"] = terms[0]
+            terms = terms[1:]
+        if not terms or (op != "search" and any(_native_only(syntax, t) for t in terms)):
             return passthrough
+        if "version" in opts["hints"] and len(terms) > 1:
+            return Invalid("--version applies to one package; install them one at a time")
         return Intent(op=op, terms=terms, syntax=syntax, source=opts["source"],
                       accept_replacement=opts["accept"], yes=opts["yes"],
                       dry_run=opts["dry_run"], json_out=opts["json"],
                       flags=frozenset(verb_flags | (opts["flags"] - {"needed"})),
-                      needed="needed" in opts["flags"])
+                      needed="needed" in opts["flags"], hints=opts["hints"],
+                      term_hints=opts["term_hints"], allow_foreign=opts["allow_foreign"])
 
     return parse
 
 
 # uni-only options that a native command cannot understand. Forwarding them would fail in
 # the native manager, or worse, be silently taken as something else.
-UNI_ONLY = {"--with", "--accept-replacement", "--json"} | {
+UNI_ONLY = {"--with", "--accept-replacement", "--json", ALLOW_FOREIGN} | {
     f"--{name}" for name in SOURCE_FLAGS
 }
 
@@ -172,12 +233,12 @@ def _parse_pacman(args: list[str], ctx: ParseCtx) -> ParseResult:
     else:
         # -Sy, -Syu, -Si, -Sc, -Qdt, ...: manager-specific, pass through unchanged.
         return _passthrough("pacman", args, read_only=read_only)
-    if not rest:
+    if not rest or (op != "search" and any(_native_only("pacman", t) for t in rest)):
         return _passthrough("pacman", args, read_only=read_only)
     return Intent(op=op, terms=rest, syntax="pacman", source=opts["source"],
                   accept_replacement=opts["accept"], yes=opts["yes"] or "--noconfirm" in args,
                   dry_run=opts["dry_run"], json_out=opts["json"], flags=frozenset(flags - {"needed"}),
-                  needed="needed" in opts["flags"])
+                  needed="needed" in opts["flags"], allow_foreign=opts["allow_foreign"])
 
 
 def _pacman_remove_flags(letters: str) -> set[str]:
@@ -220,6 +281,8 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
                         help="print the native commands only")
     parser.add_argument("--json", dest="json_out", action="store_true", default=sup,
                         help="JSON output (search, detect, --dry-run)")
+    parser.add_argument(ALLOW_FOREIGN, dest="allow_foreign", action="store_true", default=sup,
+                        help="confirm running another distribution's package manager (-y does not)")
 
 
 def _uni_parser() -> argparse.ArgumentParser:
@@ -253,7 +316,7 @@ def _parse_uni(args: list[str], ctx: ParseCtx) -> ParseResult:
                   accept_replacement=getattr(ns, "accept_replacement", False),
                   yes=getattr(ns, "yes", False), dry_run=getattr(ns, "dry_run", False),
                   json_out=getattr(ns, "json_out", False), count=getattr(ns, "n", 30),
-                  needed=getattr(ns, "needed", False))
+                  needed=getattr(ns, "needed", False), allow_foreign=getattr(ns, "allow_foreign", False))
 
 
 FRONTENDS: dict[str, Frontend] = {
@@ -285,13 +348,23 @@ FRONTENDS: dict[str, Frontend] = {
          "remove": ("remove", frozenset()), "search": ("search", frozenset())},
         yes_flags={"--silent", "--disable-interactivity", "-h"}, dry_flags=set(),
         read_only={"search", "list", "show"},
-        ignored={"--exact", "--accept-package-agreements", "--accept-source-agreements"})),
+        ignored={"--exact", "-e", "--accept-package-agreements", "--accept-source-agreements"},
+        value_options={"--id": "winget", "--name": "term", "--moniker": "term", "--query": "term", "-q": "term",
+                       "--version": "version", "-v": "version", "--source": "source", "-s": "source"})),
     "choco": Frontend("choco", "choco", _generic(
         "choco",
         {"install": ("install", frozenset()), "uninstall": ("remove", frozenset()),
          "search": ("search", frozenset())},
         yes_flags={"-y", "--yes"}, dry_flags=set(), read_only={"search", "list"},
-        ignored={"--limit-output"})),
+        ignored={"--limit-output"}, value_options={"--version": "version"})),
+    "brew": Frontend("brew", "brew", _generic(
+        "brew",
+        {"install": ("install", frozenset()), "uninstall": ("remove", frozenset()),
+         "remove": ("remove", frozenset()), "rm": ("remove", frozenset()), "search": ("search", frozenset())},
+        yes_flags=set(), dry_flags={"-n"}, ignored={"-q", "--quiet"},
+        read_only={"search", "info", "list", "outdated", "deps", "leaves", "config", "doctor", "desc"},
+        switch_hints={"--cask": ("cask", True), "--casks": ("cask", True),
+                      "--formula": ("cask", False), "--formulae": ("cask", False)})),
     "scoop": Frontend("scoop", "scoop", _generic(
         "scoop",
         {"install": ("install", frozenset()), "uninstall": ("remove", frozenset()),

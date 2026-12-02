@@ -190,6 +190,11 @@ def _app_classes():
             sudo = cfg["general"]["sudo"]
             if not plan.steps:
                 return self._finish(0, "nothing to do: every requested package is already installed", plan)
+            if plan.foreign and not d.intent.allow_foreign:
+                question = (f"[b]{' '.join(plan.foreign)} is not this system's package manager.[/b] It would put "
+                            "another distribution's packages over this one, which can break it. Really go on?")
+                if not await self.push_screen_wait(ConfirmScreen(question)):
+                    return self._finish(4, "refused: foreign package manager not confirmed")
             if not await self.push_screen_wait(PlanScreen(plan.render(sudo) + ["", "[b]Enter[/b] run   [b]Esc[/b] cancel"])):
                 return self._finish(1, "cancelled before running anything")
 

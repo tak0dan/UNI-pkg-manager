@@ -36,12 +36,24 @@ class HierarchyTests(unittest.TestCase):
 
     def ctx(self):
         from tests.test_uni import FakeBackend, make_ctx
+        from uni import resolver
         from uni.model import Candidate
         sources = {"native": {"enabled": True, "priority": 1}, "flatpak": {"enabled": True, "priority": 2},
                    "appimage": {"enabled": True, "priority": 3}}
         mk = lambda sid, names: FakeBackend(sid, {n: [Candidate(sid, n)] for n in names})
+        # Outside the host's own namespace an equal spelling is not evidence, so the table says
+        # what these programs are called there.
+        db = resolver.PackageDB(aliases={"gimp": {"flatpak": ["gimp"], "appimage": ["gimp"]},
+                                         "obsidian": {"appimage": ["obsidian"]}})
         return make_ctx({"pacman": mk("pacman", ["vim"]), "flatpak": mk("flatpak", ["gimp"]),
-                         "appimage": mk("appimage", ["vim", "gimp", "obsidian"])}, sources=sources)
+                         "appimage": mk("appimage", ["vim", "gimp", "obsidian", "unlisted"])},
+                        sources=sources, db=db)
+
+    def test_equal_spelling_without_evidence_is_only_suggested(self):
+        from uni import resolver
+        r = resolver.resolve("unlisted", self.ctx())
+        self.assertIsNone(r.best)
+        self.assertEqual([s.cand.describe() for s in r.suggestions], ["appimage: unlisted"])
 
     def test_falls_through_in_order(self):
         from uni import resolver

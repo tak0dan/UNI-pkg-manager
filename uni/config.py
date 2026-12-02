@@ -7,7 +7,7 @@ import os
 import tomllib
 from pathlib import Path
 
-SYNTAXES = ("uni", "apt", "dnf", "pacman", "zypper", "flatpak")
+SYNTAXES = ("uni", "apt", "dnf", "pacman", "zypper", "flatpak", "winget", "choco", "scoop", "brew")
 ROUTABLE = tuple(s for s in SYNTAXES if s != "uni")
 MODES = ("translate", "route")
 
@@ -23,6 +23,7 @@ DEFAULTS: dict = {
         "choco": {"enabled": False, "priority": 7},
         "scoop": {"enabled": False, "priority": 7},
         "appimage": {"enabled": False, "priority": 8},
+        "brew": {"enabled": False, "priority": 9},
     },
     "pins": {},
     "syntax": {"mode": "translate", "route": [], "notice": True},

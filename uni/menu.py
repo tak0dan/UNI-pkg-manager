@@ -6,7 +6,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from . import backends, config, configfile, migrate, scan, sources_setup, update
+from . import backends, config, configfile, detect, migrate, scan, sources_setup, update
+from .names import foreign_manager
 from .queue import Queue, compose
 from .render import record
 from .term import Dialog, Item, Screen, handle
@@ -22,6 +23,7 @@ DESCRIPTIONS = {
     "aur": "AUR (Arch User Repository)",
     "nix": "Nix",
     "appimage": "AppImage",
+    "brew": "Homebrew",
 }
 
 
@@ -185,6 +187,12 @@ class Menu:
         if action == "clear":
             queue.clear()
         elif action == "run all":
+            native = detect.probe(set(backends.make_backends(self.cfg))).native
+            foreign = sorted({a.source for a in actions if foreign_manager(a.source, native)})
+            if foreign and not self.confirm("Another distribution's package manager", [
+                    f"{' '.join(foreign)} is not this system's package manager.",
+                    "It would put another distribution's packages over this one. Really run it?"]):
+                return
             self.shell(lambda: run_queue(queue, self.cfg))
 
     def page_scan(self) -> None:

@@ -12,7 +12,7 @@ from . import backends, config, configfile, detect
 # Order of the providers on Windows: winget is always first.
 # winget first, then the Microsoft Store; both come before anything that runs through WSL.
 WINDOWS_PROVIDERS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap")
-LINUX_PROVIDERS = ("pacman", "apt", "dnf", "zypper", "flatpak", "aur", "snap", "nix", "appimage")
+LINUX_PROVIDERS = ("pacman", "apt", "dnf", "zypper", "flatpak", "aur", "snap", "nix", "appimage", "brew")
 
 
 @dataclass

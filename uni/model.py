@@ -23,6 +23,15 @@ class Intent:
     dry_run: bool = False
     json_out: bool = False
     count: int = 30  # for `log`
+    # Decorations given as options of the syntax rather than inside a name: --cask, --version, a remote.
+    # Keys: cask, version, remote, eco. They apply to every term, or per term through `term_hints`.
+    hints: dict = field(default_factory=dict)
+    term_hints: dict = field(default_factory=dict)  # term -> hints for that term only
+    # The explicit confirmation needed to run another distribution's package manager (-y is not enough).
+    allow_foreign: bool = False
+
+    def hints_for(self, term: str) -> dict:
+        return {**self.hints, **self.term_hints.get(term, {})}
 
 
 @dataclass
@@ -51,7 +60,14 @@ class Candidate:
     ref: str
     version: str = ""
     description: str = ""
-    remote: str | None = None  # flatpak remote the ref lives in
+    remote: str | None = None  # flatpak remote the ref lives in; "cask" for a Homebrew cask
+    url: str = ""  # upstream homepage, when the source reports one
+    install_as: str = ""  # the argument of the native command, when decorations change it
+    pin: str = ""  # a version passed as a separate option (winget, choco)
+
+    @property
+    def arg(self) -> str:
+        return self.install_as or self.ref
 
     def describe(self) -> str:
-        return f"{self.source}: {self.ref}" + (f" {self.version}" if self.version else "")
+        return f"{self.source}: {self.arg}" + (f" {self.version}" if self.version else "")

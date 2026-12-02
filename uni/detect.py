@@ -37,6 +37,8 @@ def family_of(os_release: dict[str, str]) -> str | None:
     """The native manager this distro uses, whether or not it is installed."""
     if sys.platform == "win32":
         return "winget"
+    if sys.platform == "darwin":
+        return "brew"
     idents = [os_release.get("ID", "")] + os_release.get("ID_LIKE", "").split()
     for ident in idents:
         for backend, families in FAMILY.items():
@@ -48,6 +50,8 @@ def family_of(os_release: dict[str, str]) -> str | None:
 def native_backend(os_release: dict[str, str], available: set[str]) -> str | None:
     if sys.platform == "win32":
         return next((b for b in WINDOWS_ORDER if b in available), None)
+    if sys.platform == "darwin":
+        return "brew" if "brew" in available else None
     idents = [os_release.get("ID", "")] + os_release.get("ID_LIKE", "").split()
     for ident in idents:
         for backend, families in FAMILY.items():

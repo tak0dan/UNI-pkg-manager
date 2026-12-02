@@ -77,7 +77,8 @@ def _no_window() -> dict:
 def run(argv: list[str], timeout: int = 60) -> tuple[int, str]:
     """Run a query command with C locale so parsing is predictable."""
     # WSL_UTF8 makes wsl.exe print UTF-8 instead of UTF-16.
-    env = {**os.environ, "LC_ALL": "C", "LANG": "C", "WSL_UTF8": "1"}
+    env = {**os.environ, "LC_ALL": "C", "LANG": "C", "WSL_UTF8": "1",
+           "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_ANALYTICS": "1"}  # a query changes nothing
     started = time.monotonic()
     try:
         proc = subprocess.run(
@@ -152,7 +153,8 @@ class PacmanBackend(Backend):
         info = _fields(out)
         if info.get("Name") != name:
             return []
-        return [Candidate(self.id, name, info.get("Version", ""), info.get("Description", ""))]
+        return [Candidate(self.id, name, info.get("Version", ""), info.get("Description", ""),
+                          url=info.get("URL", ""))]
 
     def search(self, term):
         _, out = run(["pacman", "-Ss", term])
@@ -173,11 +175,11 @@ class PacmanBackend(Backend):
 
     def install(self, cands, yes):
         # No --needed: an explicit install reinstalls, as the user asked.
-        refs = [c.ref for c in cands]
+        refs = [c.arg for c in cands]
         return [Step(["pacman", "-S", *_yes("--noconfirm", yes), *refs], True)]
 
     def remove(self, cands, yes, flags=frozenset()):
-        refs = [c.ref for c in cands]
+        refs = [c.arg for c in cands]
         letters = ("n" if "nosave" in flags else "") + ("s" if "cascade" in flags else "")
         if "nocheck" in flags:
             letters += "dd"
@@ -208,11 +210,13 @@ class AurBackend(Backend):
         try:
             with urllib.request.urlopen(url, timeout=15) as resp:
                 return json.load(resp).get("results", [])
-        except (OSError, ValueError):
-            return []
+        except (OSError, ValueError) as exc:
+            # "Could not ask" must not read as "there is no such package".
+            raise BackendError(self.id, f"the AUR could not be reached ({exc})") from exc
 
     def _to_cand(self, r: dict) -> Candidate:
-        return Candidate(self.id, r["Name"], r.get("Version", ""), r.get("Description") or "")
+        return Candidate(self.id, r["Name"], r.get("Version", ""), r.get("Description") or "",
+                         url=r.get("URL") or "")
 
     def query(self, name):
         rows = self._rpc("info", [("arg[]", name)])
@@ -227,7 +231,7 @@ class AurBackend(Backend):
 
     def install(self, cands, yes):
         # The helper reviews PKGBUILDs and asks questions, so it always runs interactively.
-        return [Step([self.binary, "-S", *[c.ref for c in cands]], interactive=True)]
+        return [Step([self.binary, "-S", *[c.arg for c in cands]], interactive=True)]
 
     def remove(self, cands, yes, flags=frozenset()):
         return PacmanBackend().remove(cands, yes, flags)
@@ -263,7 +267,9 @@ class AptBackend(Backend):
         info = _fields(out)
         if info.get("Package") != name:
             return []
-        return [Candidate(self.id, name, info.get("Version", ""), info.get("Description", ""))]
+        return [Candidate(self.id, name, info.get("Version", ""),
+                          info.get("Description", "") or info.get("Description-en", ""),
+                          url=info.get("Homepage", ""))]
 
     def search(self, term):
         _, out = run(["apt-cache", "search", term])
@@ -279,11 +285,11 @@ class AptBackend(Backend):
         return rc == 0 and "install ok installed" in out
 
     def install(self, cands, yes):
-        return [Step(["apt", "install", *_yes("-y", yes), *[c.ref for c in cands]], True)]
+        return [Step(["apt", "install", *_yes("-y", yes), *[c.arg for c in cands]], True)]
 
     def remove(self, cands, yes, flags=frozenset()):
         verb = "purge" if "purge" in flags else "remove"
-        return [Step(["apt", verb, *_yes("-y", yes), *[c.ref for c in cands]], True)]
+        return [Step(["apt", verb, *_yes("-y", yes), *[c.arg for c in cands]], True)]
 
 
 class DnfBackend(Backend):
@@ -293,13 +299,14 @@ class DnfBackend(Backend):
     needs_root = True
 
     def query(self, name):
-        rc, out = run(["dnf", "-q", "repoquery", "--qf", "%{name}\t%{version}-%{release}\t%{summary}", name])
+        rc, out = run(["dnf", "-q", "repoquery", "--latest-limit", "1", "--qf",
+                       "%{name}\t%{version}-%{release}\t%{summary}\t%{url}\n", name])
         if rc:
             return []
         for line in out.splitlines():
             parts = line.split("\t")
-            if len(parts) == 3 and parts[0] == name:
-                return [Candidate(self.id, name, parts[1], parts[2])]
+            if len(parts) >= 3 and parts[0] == name:
+                return [Candidate(self.id, name, parts[1], parts[2], url=parts[3] if len(parts) > 3 else "")]
         return []
 
     def search(self, term):
@@ -315,10 +322,10 @@ class DnfBackend(Backend):
         return run(["rpm", "-q", ref])[0] == 0
 
     def install(self, cands, yes):
-        return [Step(["dnf", "install", *_yes("-y", yes), *[c.ref for c in cands]], True)]
+        return [Step(["dnf", "install", *_yes("-y", yes), *[c.arg for c in cands]], True)]
 
     def remove(self, cands, yes, flags=frozenset()):
-        return [Step(["dnf", "remove", *_yes("-y", yes), *[c.ref for c in cands]], True)]
+        return [Step(["dnf", "remove", *_yes("-y", yes), *[c.arg for c in cands]], True)]
 
 
 class ZypperBackend(Backend):
@@ -334,7 +341,8 @@ class ZypperBackend(Backend):
         info = _fields(out)
         if info.get("Name") != name:
             return []
-        return [Candidate(self.id, name, info.get("Version", ""), info.get("Summary", ""))]
+        return [Candidate(self.id, name, info.get("Version", ""), info.get("Summary", ""),
+                          url=info.get("Upstream URL", ""))]
 
     def search(self, term):
         _, out = run(["zypper", "--non-interactive", "search", term])
@@ -351,11 +359,11 @@ class ZypperBackend(Backend):
 
     def install(self, cands, yes):
         flags = ["--non-interactive"] if yes else []
-        return [Step(["zypper", *flags, "install", *[c.ref for c in cands]], True)]
+        return [Step(["zypper", *flags, "install", *[c.arg for c in cands]], True)]
 
     def remove(self, cands, yes, flags=frozenset()):
         flags_ = ["--non-interactive"] if yes else []
-        return [Step(["zypper", *flags_, "remove", *[c.ref for c in cands]], True)]
+        return [Step(["zypper", *flags_, "remove", *[c.arg for c in cands]], True)]
 
 
 class WslCapable(Backend):
@@ -397,7 +405,8 @@ class FlatpakBackend(WslCapable):
             parts = line.split("\t")
             if len(parts) < 4 or parts[0].strip() in ("", "Application ID"):
                 continue
-            remote = parts[3].split(",")[0].strip() or None
+            remotes = [r.strip() for r in parts[3].split(",")]
+            remote = ("flathub" if "flathub" in remotes else remotes[0]) or None
             results.append(Candidate(self.id, parts[0].strip(), parts[1].strip(), parts[2].strip(), remote))
         return results
 
@@ -414,7 +423,7 @@ class FlatpakBackend(WslCapable):
         # One command per remote, because `flatpak install <remote> <ref>` takes one remote.
         by_remote: dict[str | None, list[str]] = {}
         for c in cands:
-            by_remote.setdefault(c.remote, []).append(c.ref)
+            by_remote.setdefault(c.remote, []).append(c.arg)
         steps = []
         for remote, refs in by_remote.items():
             remote_arg = [remote] if remote else []
@@ -422,7 +431,7 @@ class FlatpakBackend(WslCapable):
         return steps
 
     def remove(self, cands, yes, flags=frozenset()):
-        return [self.step(["flatpak", "uninstall", *_yes("-y", yes), *[c.ref for c in cands]], self.windows())]
+        return [self.step(["flatpak", "uninstall", *_yes("-y", yes), *[c.arg for c in cands]], self.windows())]
 
 
 class SnapBackend(WslCapable):
@@ -521,7 +530,8 @@ class NixBackend(Backend):
     def install(self, cands, yes):
         steps = []
         for c in cands:
-            argv = ["nix", *NIX_FLAGS, "profile", "install", f"nixpkgs#{c.ref}"]
+            installable = c.arg if "#" in c.arg else f"nixpkgs#{c.ref}"
+            argv = ["nix", *NIX_FLAGS, "profile", "install", installable]
             row = self._lookup(self.index.get, c.ref)
             if row and row[4]:  # unfree
                 argv = ["env", "NIXPKGS_ALLOW_UNFREE=1", *argv, "--impure"]
@@ -609,13 +619,15 @@ class WingetBackend(Backend):
     def install(self, cands, yes):
         steps = []
         for c in cands:
-            steps.append(Step(["winget", "install", "--id", c.ref, "--exact", "--source", self.source_name, "--silent",
-                               "--accept-package-agreements", "--accept-source-agreements"],
+            version = ["--version", c.pin] if c.pin else []
+            steps.append(Step(["winget", "install", "--id", c.ref, "--exact", *version, "--source", self.source_name,
+                               "--silent", "--accept-package-agreements", "--accept-source-agreements"],
                               ok_codes=WINGET_NOTHING_TO_DO))
         return steps
 
     def remove(self, cands, yes, flags=frozenset()):
-        return [Step(["winget", "uninstall", "--id", c.ref, "--exact", "--silent"]) for c in cands]
+        return [Step(["winget", "uninstall", "--id", c.ref, "--exact",
+                      *(["--version", c.pin] if c.pin else []), "--silent"]) for c in cands]
 
 
 class MsStoreBackend(WingetBackend):
@@ -656,10 +668,11 @@ class ChocoBackend(Backend):
         return any(n.lower() == ref.lower() for n, _ in _parse_choco_limit_output(out))
 
     def install(self, cands, yes):
-        return [Step(["choco", "install", c.ref, "-y"]) for c in cands]
+        return [Step(["choco", "install", c.ref, *(["--version", c.pin] if c.pin else []), "-y"]) for c in cands]
 
     def remove(self, cands, yes, flags=frozenset()):
-        return [Step(["choco", "uninstall", c.ref, "-y"]) for c in cands]
+        return [Step(["choco", "uninstall", c.ref, *(["--version", c.pin] if c.pin else []), "-y"])
+                for c in cands]
 
 
 class ScoopBackend(Backend):
@@ -696,10 +709,87 @@ class ScoopBackend(Backend):
         return rc == 0 and any(line.split()[:1] == [ref] for line in out.splitlines())
 
     def install(self, cands, yes):
-        return [Step(["scoop", "install", c.ref]) for c in cands]
+        return [Step(["scoop", "install", c.arg]) for c in cands]
 
     def remove(self, cands, yes, flags=frozenset()):
-        return [Step(["scoop", "uninstall", c.ref]) for c in cands]
+        return [Step(["scoop", "uninstall", c.arg]) for c in cands]
+
+
+class BrewBackend(Backend):
+    """Homebrew, on macOS and Linux. Formulae and casks are separate namespaces; a cask candidate
+    carries remote="cask". On Linux a cask is offered only when its own metadata allows Linux.
+    """
+
+    id = "brew"
+    binary = "brew"
+    needs_root = False
+    platforms = ("linux", "darwin")
+
+    def _info(self, name: str, kind: str) -> list[dict]:
+        rc, out = run(["brew", "info", "--json=v2", f"--{kind}", name])
+        if rc == 127:
+            raise BackendError(self.id, "brew could not be run")
+        if rc:
+            return []  # brew exits non-zero for a name it does not have
+        try:
+            return json.loads(out).get("formulae" if kind == "formula" else "casks", [])
+        except (ValueError, AttributeError) as exc:
+            raise BackendError(self.id, f"unreadable answer from brew info ({exc})") from exc
+
+    @staticmethod
+    def _cask_runs_here(row: dict) -> bool:
+        if sys.platform == "darwin":
+            return True
+        # Most casks are macOS applications. Linux ones say so through a Linux variation or artifact.
+        needs = row.get("depends_on") or {}
+        if "macos" in needs:
+            return False
+        kinds = {key for artifact in row.get("artifacts") or [] for key in artifact}
+        return bool(kinds) and not kinds & {"app", "pkg", "suite", "prefpane", "installer"}
+
+    def query(self, name):
+        if name.count("/") == 2:  # a tap formula: user/tap/name
+            short = name.rsplit("/", 1)[1]
+        else:
+            short = name
+        found = []
+        for row in self._info(name, "formula"):
+            if short in (row.get("name"), *(row.get("aliases") or []), *(row.get("oldnames") or [])) and not row.get("disabled"):
+                found.append(Candidate(self.id, row["name"], (row.get("versions") or {}).get("stable") or "",
+                                       row.get("desc") or "", url=row.get("homepage") or ""))
+        for row in self._info(name, "cask"):
+            if short == row.get("token") and not row.get("disabled") and self._cask_runs_here(row):
+                found.append(Candidate(self.id, row["token"], row.get("version") or "", row.get("desc") or "",
+                                       "cask", url=row.get("homepage") or ""))
+        return found
+
+    def search(self, term):
+        results, kind = [], None
+        _, out = run(["brew", "search", term])
+        for line in out.splitlines():
+            line = line.strip()
+            if line.startswith("==>"):
+                kind = "cask" if "Cask" in line else None
+            elif line and " " not in line:
+                results.append(Candidate(self.id, line, remote=kind))
+        return results
+
+    def installed(self, ref):
+        return any(run(["brew", "list", f"--{kind}", "--versions", ref])[0] == 0 for kind in ("formula", "cask"))
+
+    def _steps(self, verb: str, cands) -> list[Step]:
+        steps = []
+        for kind, cask in (("--formula", False), ("--cask", True)):
+            refs = [c.arg for c in cands if (c.remote == "cask") == cask]
+            if refs:
+                steps.append(Step(["brew", verb, kind, *refs]))
+        return steps
+
+    def install(self, cands, yes):
+        return self._steps("install", cands)
+
+    def remove(self, cands, yes, flags=frozenset()):
+        return self._steps("uninstall", cands)
 
 
 class AppImageBackend(Backend):
@@ -745,7 +835,8 @@ class AppImageBackend(Backend):
 REGISTRY: dict[str, type[Backend]] = {
     cls.id: cls
     for cls in (PacmanBackend, AptBackend, DnfBackend, ZypperBackend, FlatpakBackend, SnapBackend,
-                NixBackend, AppImageBackend, AurBackend, ParuBackend, YayBackend, WingetBackend, MsStoreBackend, ChocoBackend, ScoopBackend)
+                NixBackend, AppImageBackend, AurBackend, ParuBackend, YayBackend, WingetBackend, MsStoreBackend, ChocoBackend, ScoopBackend,
+                BrewBackend)
 }
 
 
