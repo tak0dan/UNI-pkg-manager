@@ -28,7 +28,7 @@ def sections(available: dict[str, Backend], yes: bool = False, only: list[str] |
     y = lambda flag: [flag] if yes else []  # noqa: E731
     found: list[tuple[str, list[Step]]] = []
     for sid in detect.ordered(available, native):
-        if sid in ("paru", "yay") or (only and sid not in only) or (not only and detect.is_foreign(sid, native)):
+        if sid in ("paru", "yay", "appimage") or (only and sid not in only) or (not only and detect.is_foreign(sid, native)):
             continue
         backend = available[sid]
         if sid == "pacman":

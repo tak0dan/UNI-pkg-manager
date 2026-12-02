@@ -301,6 +301,14 @@ class BackendParsingTests(unittest.TestCase):
             [c] = backends.DnfBackend().query("discord")
         self.assertEqual((c.ref, c.version, c.description), ("discord", "0.0.1-1.fc42", "chat"))
 
+    def test_dnf_search_of_both_generations(self):
+        out = ("Matched fields: name (exact)\n htop.x86_64\tViewer\n python3.14-x.noarch: Library\n"
+               "===== Name Matched: htop =====\nbtop.aarch64 : Monitor\n")
+        with mock.patch.object(backends, "run", return_value=(0, out)):
+            found = backends.DnfBackend().search("htop")
+        self.assertEqual([(c.ref, c.description) for c in found],
+                         [("htop", "Viewer"), ("python3.14-x", "Library"), ("btop", "Monitor")])
+
     def test_snap_find_columns(self):
         out = "Name     Version  Publisher  Notes  Summary\ndiscord  1.2      x          -      chat app here\n"
         with mock.patch.object(backends, "run", return_value=(0, out)):
@@ -472,7 +480,9 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(db.relations["swww"].kind, "fork")
 
 
-@unittest.skipUnless(shutil.which("pacman"), "needs pacman")
+# a real pacman on an Arch system: Fedora and Debian have commands of that name without synced repositories
+@unittest.skipUnless(shutil.which("pacman-conf") and detect.family_of(detect.read_os_release()) == "pacman",
+                     "needs an Arch system")
 class LivePacmanTests(unittest.TestCase):
     def test_real_pacman_query(self):
         self.assertEqual(backends.PacmanBackend().query("pacman")[0].ref, "pacman")

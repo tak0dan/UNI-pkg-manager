@@ -73,6 +73,9 @@ class Hierarchy(unittest.TestCase):
         self.assertEqual([s for s, _ in update.sections(available, native="dnf")], ["dnf"])
         self.assertEqual([s for s, _ in update.sections(available, only=["apt"], native="dnf")], ["apt"])
 
+    def test_appimage_has_no_update_section(self):
+        self.assertEqual(update.sections({"appimage": backends.AppImageBackend()}, native="dnf"), [])
+
     def test_the_store_refuses_a_foreign_change(self):  # the root helper would silently run the native manager
         with self.assertRaises(ValueError):
             actions.plan([actions.Change("apt", "htop", "htop")], helper="")

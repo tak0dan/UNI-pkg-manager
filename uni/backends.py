@@ -301,6 +301,11 @@ class AptBackend(Backend):
         return [Step(["apt", verb, *_yes("-y", yes), *[c.arg for c in cands]], True)]
 
 
+# A `dnf search` hit: dnf 4 writes "name.arch : text", dnf 5 indents it and separates with ":" or a tab.
+_DNF_HIT = re.compile(r"^\s*([A-Za-z0-9][\w.+-]*)\.(?:noarch|x86_64|aarch64|i686|armv7hl|ppc64le|s390x|riscv64|src)"
+                      r"(?:\s*:\s*|\s+)(.*)$")
+
+
 class DnfBackend(Backend):
     id = "dnf"
     binary = "dnf"
@@ -322,9 +327,9 @@ class DnfBackend(Backend):
         _, out = run(["dnf", "-q", "search", term])
         results = []
         for line in out.splitlines():
-            left, sep, desc = line.partition(" : ")
-            if sep and "." in left:
-                results.append(Candidate(self.id, left.rsplit(".", 1)[0], "", desc.strip()))
+            found = _DNF_HIT.match(line)
+            if found:
+                results.append(Candidate(self.id, found[1], "", found[2].strip()))
         return results
 
     def installed(self, ref):
