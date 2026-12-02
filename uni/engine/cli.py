@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from ..sunshine_anim import fancy, spin
+from ..sunshine_anim import fancy, spin, success
 
 NAMES = ("store", "catalog", "addons", "widgets", "news", "profile", "appimage", "winapps")
 
@@ -91,6 +91,10 @@ def _catalog(args) -> int:
         with spin("Refreshing the catalogue"):
             result = index.refresh(said.append, force=args.force)
         print(*said, result, sep="\n")
+        try:
+            success("Catalogue ready")      # draws only on a terminal; the refresh is already done and printed
+        except KeyboardInterrupt:
+            pass
     elif args.action in ("refresh", "tick"):
         print(index.refresh(print, force=args.force) if args.action == "refresh" else index.tick(print))
     elif args.action == "status":

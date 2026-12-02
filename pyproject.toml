@@ -19,5 +19,6 @@ sunstore = "uni.cli:main"
 packages = ["uni", "uni.data", "uni.engine", "uni.engine.data"]
 
 [tool.setuptools.package-data]
+"uni" = ["logo-site.bin"]
 "uni.data" = ["*.toml"]
 "uni.engine.data" = ["*.json"]

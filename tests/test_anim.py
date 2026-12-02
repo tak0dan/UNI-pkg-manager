@@ -1,9 +1,10 @@
-import io, os, select, signal, struct, subprocess, sys, time, unittest
+import io, os, re, select, signal, struct, subprocess, sys, time, unittest
 from pathlib import Path
 from unittest import mock
 from uni import sunshine_anim as a
 
 HERE = Path(__file__).resolve().parent.parent
+CSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 UI = Path(os.environ.get("SUNSHINE_UI", HERE.parent / "src/overlay/system/usr/local/lib/sunshine/ui.sh"))
 
 
@@ -52,6 +53,7 @@ class Tests(unittest.TestCase):
     def test_plain_cases_write_no_escapes(self):
         pipe = io.StringIO()
         with a.spin("x", pipe): pass
+        a.success("done", pipe)
         self.assertEqual(pipe.getvalue(), "")
         for env in ({"NO_COLOR": "1", "TERM": "xterm"}, {"TERM": "dumb"}, {"TERM": "linux"}):
             self.assertFalse(a.fancy(Tty(), env))
@@ -76,8 +78,17 @@ class Tests(unittest.TestCase):
             with a.spin("x", s): raise KeyError("k")
         self.assertTrue(s.getvalue().endswith("\x1b[?25h"))
 
+    def test_logo_ends_below_itself(self):
+        rc, out = in_pty("a.success('System updated'); print('AFTER')", cols=40)
+        self.assertEqual(rc, 0)
+        height = int(re.findall(r"\x1b\[(\d+)A", out)[-1])
+        drawn, after = out.rsplit(f"\x1b[{height}A", 1)[1].split("\x1b[?7h")
+        self.assertEqual(drawn.count("\n"), height)
+        self.assertIn("S Y S T E M   U P D A T E D", CSI.sub("", out))
+        self.assertEqual([l.strip() for l in CSI.sub("", after).split("\n") if l.strip()], ["AFTER"])
+
     def test_signals_restore_the_cursor(self):
-        for code in ("with a.spin('x'): time.sleep(9)",):
+        for code in ("with a.spin('x'): time.sleep(9)", "a.success('x')"):
             rc, out = in_pty(code, interrupt_after=0.5)
             self.assertNotEqual(rc, 0)
             self.assertIn("KeyboardInterrupt", out)          # the traceback is not swallowed
