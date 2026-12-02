@@ -1,0 +1,49 @@
+7zip\t26.06-1.fc43\thttps://7-zip.org\tA file archiver
+ImageMagick\t7.1.2.36-1.fc43\thttps://imagemagick.org/\tAn X application for displaying and manipulating images
+alacritty\t0.17.0-1.fc43\thttps://crates.io/crates/alacritty\tFast, cross-platform, OpenGL terminal emulator
+audacity\t3.7.9-1.fc43\thttps://www.audacityteam.org/\tMultitrack audio editor
+bat\t0.26.1-4.fc43\thttps://crates.io/crates/bat\tCat(1) clone with wings
+blender\t5.1.2-2.fc43\thttps://www.blender.org\t3D modeling, animation, rendering and post-production
+btop\t1.4.7-1.fc43\thttps://github.com/aristocratos/btop\tModern and colorful command line resource monitor that shows usage and stats
+chromium\t158.0.8127.88-1.fc43\thttp://www.chromium.org/Home\tA WebKit (Blink) powered web browser that Google doesn't want you to use
+cmake\t3.31.11-1.fc43\thttp://www.cmake.org\tCross-platform make system
+curl\t8.15.0-12.fc43\thttps://curl.se/\tA utility for getting files from remote servers (FTP, HTTP, and others)
+emacs\t30.2-11.fc43\thttps://www.gnu.org/software/emacs/\tGNU Emacs text editor
+fd-find\t10.5.2-1.fc43\thttps://crates.io/crates/fd-find\tFd is a simple, fast and user-friendly alternative to find
+filezilla\t3.69.5-2.fc43\thttps://filezilla-project.org/\tFTP, FTPS and SFTP client
+firefox\t161.0-1.fc43\thttps://www.mozilla.org/firefox/\tMozilla Firefox Web browser
+fish\t4.2.0-2.fc43\thttps://fishshell.com\tFriendly interactive shell
+fzf\t0.75.0-2.fc43\thttps://github.com/junegunn/fzf\tA command-line fuzzy finder written in Go
+gh\t2.87.3-1.fc43\thttps://github.com/cli/cli\tGitHub's official command line tool
+gimp\t3.2.6-1.fc43\thttps://www.gimp.org\tGNU Image Manipulation Program
+git-delta\t0.20.1-1.fc43\thttps://crates.io/crates/git-delta\tSyntax-highlighting pager for git
+git\t2.56.1-1.fc43\thttps://git-scm.com/\tFast Version Control System
+godot\t4.7.2-1.fc43\thttps://godotengine.org\tMulti-platform 2D and 3D game engine with a feature-rich editor
+golang\t1.26.11-2.fc43\thttps://go.dev\tThe Go Programming Language
+htop\t3.4.1-2.fc43\thttps://htop.dev/\tInteractive process viewer
+inkscape\t1.4.4-1.fc43\thttps://inkscape.org/\tVector-based drawing program using SVG
+jq\t1.8.1-3.fc43\thttps://jqlang.org/\tCommand-line JSON processor
+kdenlive\t26.04.3-1.fc43\thttp://www.kdenlive.org\tNon-linear video editor
+keepassxc\t2.8.0-2.fc43\thttps://keepassxc.org/\tCross-platform password manager
+kitty\t0.43.1-3.fc43\thttps://sw.kovidgoyal.net/kitty\tCross-platform, fast, feature full, GPU based terminal emulator
+krita\t5.2.16-2.fc43\thttps://krita.org\tKrita is a sketching and painting program
+libreoffice\t25.8.7.3-3.fc43\thttp://www.libreoffice.org/\tFree Software Productivity Suite
+lutris\t0.5.22-1.fc43\thttp://lutris.net\tInstall and play any video game easily
+mpv\t0.40.0-3.fc43\thttps://mpv.io/\tMovie player playing most video formats and DVDs
+neovim\t0.11.6-1.fc43\thttps://neovim.io\tVim-fork focused on extensibility and agility
+nodejs\t22.22.2-2.fc43\thttp://nodejs.org/\tJavaScript runtime
+obs-studio\t31.1.1-2.fc43\thttps://obsproject.com/\tOpen Broadcaster Software Studio
+obs-studio\t32.1.1-1.fc43\thttps://obsproject.com/\tOpen Broadcaster Software Studio
+qbittorrent\t5.2.4-1.fc43\thttps://www.qbittorrent.org\tA Bittorrent Client
+ripgrep\t15.2.0-1.fc43\thttps://crates.io/crates/ripgrep\tLine-oriented search tool
+rustup\t1.29.3-1.fc43\thttps://github.com/rust-lang/rustup\tManage multiple rust installations with ease
+syncthing\t2.1.7-1.fc43\thttps://github.com/syncthing/syncthing\tContinuous File Synchronization
+thunderbird\t158.0-3.fc43\thttp://www.mozilla.org/projects/thunderbird/\tMozilla Thunderbird mail/newsgroup client
+tmux\t3.8-3.fc43\thttps://tmux.github.io/\tA terminal multiplexer
+transmission-gtk\t4.1.4-1.fc43\thttp://www.transmissionbt.com\tTransmission GTK interface
+vim-enhanced\t9.2.1302-3.fc43\thttps://www.vim.org/\tA version of the VIM editor which includes recent enhancements
+vlc\t3.0.24-1.fc43\thttps://www.videolan.org\tThe cross-platform open-source multimedia framework, player and server
+wget2-wget\t2.3.0-3.fc43\thttps://gitlab.com/gnuwget/wget2\twget2 shim to provide wget
+wireshark\t4.6.9-1.fc43\thttp://www.wireshark.org/\tNetwork traffic analyzer
+yq\t4.53.3-1.fc43\thttps://github.com/mikefarah/yq\tYq is a portable command-line YAML, JSON, XML, CSV, TOML, HCL  and properties processor
+zsh\t5.9-20.fc43\thttp://zsh.sourceforge.net/\tPowerful interactive shell

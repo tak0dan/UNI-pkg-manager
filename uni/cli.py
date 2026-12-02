@@ -10,6 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __version__, backends, config, detect, frontends, planner, resolver
+from .appstream import LazyAppStream
 from .backends import Step
 from .frontends import ParseCtx
 from .model import Candidate, Intent, Invalid, Passthrough
@@ -22,7 +23,9 @@ from .transaction import UnsafeCommand, execute
 USAGE = """usage:
   uni install NAME...   uni remove NAME...   uni search TERM...
   uni detect            uni log [-n COUNT]
-  (`sunstore` is the same program; pacman, apt, dnf, zypper and flatpak syntax also work)"""
+  (`sunstore` is the same program; pacman, apt, dnf, zypper, flatpak, winget, choco, scoop and brew
+  syntax also work. The syntax and the spelling of a name only say which program you mean: the
+  source comes from your priority list, unless you name one with --from SOURCE.)"""
 
 EXIT_OK, EXIT_ERROR, EXIT_AMBIGUOUS, EXIT_NOT_FOUND, EXIT_REFUSED = 0, 1, 2, 3, 4
 
@@ -55,7 +58,7 @@ def _take_option(argv: list[str], flag: str) -> tuple[str | None, list[str]]:
 
 # uni-only options that can come before the native command word.
 _LEADING_VALUE_OPTIONS = {"--with", "--from"}
-_LEADING_FLAGS = {"--yes", "-y", "--dry-run", "--json", "--accept-replacement"}
+_LEADING_FLAGS = {"--yes", "-y", "--dry-run", "--json", "--accept-replacement", frontends.ALLOW_FOREIGN}
 
 
 def _guess_syntax(argv: list[str]) -> tuple[str | None, list[str]]:
@@ -94,7 +97,8 @@ def build_context(cfg: dict) -> tuple[resolver.Context, detect.Host]:
         cache=config.cache_dir() / "repology",
         ttl_hours=cfg["resolver"]["cache_hours"],
     )
-    return resolver.Context(cfg, available, host.native, db, repology), host
+    return resolver.Context(cfg, available, host.native, db, repology,
+                            LazyAppStream(config.cache_dir())), host
 
 
 def _detect(ctx: resolver.Context, host: detect.Host, json_out: bool) -> int:
@@ -183,6 +187,28 @@ def _run_bootstrap(target: str, cfg: dict, yes: bool, present: set[str], dry_run
         return EXIT_ERROR
     print(f"{target} installed")
     return EXIT_OK
+
+
+def confirm_foreign(managers: list[str], allowed: bool) -> bool:
+    """The extra confirmation for another distribution's manager. Only a typed name or the
+    dedicated option counts: -y and a bare Enter do not."""
+    if not managers or allowed:
+        return True
+    names = " ".join(managers)
+    if not sys.stdin.isatty():
+        warn(f"not run: {names} is not this system's package manager. Rerun in a terminal to confirm, or add "
+             f"{frontends.ALLOW_FOREIGN} if you are sure")
+        return False
+    try:
+        answer = input(f"Type '{names}' to run another distribution's package manager here, "
+                       "anything else cancels: ")
+    except (EOFError, KeyboardInterrupt):
+        print()
+        answer = ""
+    if answer.strip() == names:
+        return True
+    warn("not run: not confirmed; nothing was changed")
+    return False
 
 
 def _run_log(count: int) -> int:
@@ -307,6 +333,8 @@ def _run_transaction(intent: Intent, ctx: resolver.Context, cfg: dict) -> int:
         return EXIT_OK
     for line in plan.render(cfg["general"]["sudo"]):
         print(line)
+    if not intent.dry_run and not confirm_foreign(plan.foreign, intent.allow_foreign):
+        return EXIT_REFUSED
     try:
         rc = execute(plan.steps, cfg, dry_run=intent.dry_run, label=plan.label)
     except UnsafeCommand as exc:

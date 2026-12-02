@@ -14,6 +14,7 @@ nix     = { enabled = false, priority = 6 }   # optional: channel = "nixos-25.05
 choco   = { enabled = false, priority = 7 }
 scoop   = { enabled = false, priority = 7 }
 appimage = { enabled = false, priority = 8 } # AppImageHub catalogue, installed to ~/Applications
+brew    = { enabled = false, priority = 9 }  # Homebrew (Linux, macOS)
 
 [pins]
 # Prefer one source for a specific name, e.g. discord = "flatpak"

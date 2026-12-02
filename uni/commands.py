@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from . import backends, config, configfile, menu, migrate, resolver, scan, sources_setup, update
+from .names import foreign_manager
 from .queue import Action, Queue
 from .transaction import execute
 from .render import emit_json, warn
@@ -50,9 +51,12 @@ def _parser(prog: str) -> argparse.ArgumentParser:
     a.add_argument("op", choices=("install", "remove"))
     a.add_argument("names", nargs="+")
     a.add_argument("--from", "--with", dest="source")
+    a.add_argument("--allow-foreign-manager", dest="allow_foreign", action="store_true")
     q.add_parser("list")
     q.add_parser("clear")
-    run_flags(q.add_parser("run"))
+    r = q.add_parser("run")
+    run_flags(r)
+    r.add_argument("--allow-foreign-manager", dest="allow_foreign", action="store_true")
     s = sub.add_parser("migrate")
     run_flags(s)
     s.add_argument("--reinstall-managed", action="store_true")
@@ -83,6 +87,11 @@ def _queue(args, cfg: dict, ctx: resolver.Context) -> int:
         queue.clear()
         return 0
     if args.action == "run":
+        from .cli import confirm_foreign
+
+        foreign = sorted({a.source for a in queue.load() if foreign_manager(a.source, ctx.native)})
+        if not args.dry_run and not confirm_foreign(foreign, args.allow_foreign):
+            return 4
         return menu.run_queue(queue, cfg, yes=args.yes, dry_run=args.dry_run)
     source = ctx.concrete(args.source) if args.source else None
     new = []
@@ -98,6 +107,13 @@ def _queue(args, cfg: dict, ctx: resolver.Context) -> int:
             warn(f"'{name}' resolves to '{res.replacement}', a different project; queue that name instead")
             return 4
         best = res.best
+        if best.install_as or best.pin:
+            warn(f"'{name}': the queue cannot keep a version, branch or architecture; install it directly")
+            return 4
+        if foreign_manager(best.source, ctx.native) and not args.allow_foreign:
+            warn(f"'{name}' resolves to {best.source}, which is not this system's package manager; "
+                 "add --allow-foreign-manager to queue it anyway")
+            return 4
         new.append(Action(args.op, best.source, best.ref, best.remote))
     # Nothing is queued unless every name resolved.
     for a in queue.add(*new):

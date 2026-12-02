@@ -18,7 +18,7 @@ from .model import Candidate
 OPS = ("remove", "install")  # removals run first, so a swap does not hit a package conflict
 # Native system packages first: later sources may depend on them.
 SOURCE_ORDER = ("pacman", "apt", "dnf", "zypper", "winget", "msstore", "choco", "scoop", "aur", "paru", "yay",
-                "flatpak", "snap", "nix", "appimage")
+                "flatpak", "snap", "nix", "brew", "appimage")
 
 
 @dataclass(frozen=True)

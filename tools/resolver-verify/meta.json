@@ -1,0 +1,2410 @@
+{
+ "aur": {
+  "brave-bin": {
+   "desc": "Web browser that blocks ads and trackers by default (binary release)",
+   "url": "https://brave.com",
+   "version": "1:1.100.59-1"
+  },
+  "google-chrome": {
+   "desc": "The popular web browser by Google (Stable Channel)",
+   "url": "https://www.google.com/chrome",
+   "version": "158.0.8127.88-1"
+  },
+  "postman-bin": {
+   "desc": "Build, test, and document your APIs faster",
+   "url": "https://www.getpostman.com",
+   "version": "12.38.6-1"
+  },
+  "slack-desktop": {
+   "desc": "Slack Desktop (Beta) for Linux",
+   "url": "https://slack.com/downloads",
+   "version": "4.53.292-1"
+  },
+  "spotify": {
+   "desc": "A proprietary music streaming service",
+   "url": "https://www.spotify.com",
+   "version": "1:1.3.8.620-1"
+  },
+  "sublime-text-4": {
+   "desc": "Sophisticated text editor for code, html and prose - stable build",
+   "url": "https://www.sublimetext.com/download",
+   "version": "4.4215-1"
+  },
+  "visual-studio-code-bin": {
+   "desc": "Visual Studio Code (vscode): Editor for building and debugging modern web and cloud applications (official binary version)",
+   "url": "https://code.visualstudio.com/",
+   "version": "1.148.0-1"
+  },
+  "vscodium-bin": {
+   "desc": "Binary releases of VS Code without MS branding/telemetry/licensing.",
+   "url": "https://github.com/VSCodium/vscodium",
+   "version": "1.143.17232-1"
+  },
+  "zoom": {
+   "desc": "Video Conferencing and Web Conferencing Service",
+   "url": "https://zoom.us/",
+   "version": "7.2.5-1"
+  }
+ },
+ "brew": {
+  "bat": {
+   "desc": "Clone of cat(1) with syntax highlighting and Git integration",
+   "url": "https://github.com/sharkdp/bat",
+   "version": "0.27.0"
+  },
+  "btop": {
+   "desc": "Resource monitor. C++ version and continuation of bashtop and bpytop",
+   "url": "https://github.com/aristocratos/btop",
+   "version": "1.4.8"
+  },
+  "cmake": {
+   "desc": "Cross-platform make",
+   "url": "https://www.cmake.org/",
+   "version": "4.5.1"
+  },
+  "curl": {
+   "desc": "Get a file from an HTTP, HTTPS or FTP server",
+   "url": "https://curl.se",
+   "version": "8.23.0"
+  },
+  "emacs": {
+   "desc": "GNU Emacs text editor",
+   "url": "https://www.gnu.org/software/emacs/",
+   "version": "31.1"
+  },
+  "eza": {
+   "desc": "Modern, maintained replacement for ls",
+   "url": "https://eza.rocks",
+   "version": "0.23.5"
+  },
+  "fd": {
+   "desc": "Simple, fast and user-friendly alternative to find",
+   "url": "https://github.com/sharkdp/fd",
+   "version": "10.5.2"
+  },
+  "ffmpeg": {
+   "desc": "Play, record, convert, and stream select audio and video codecs",
+   "url": "https://ffmpeg.org/",
+   "version": "9.1"
+  },
+  "fish": {
+   "desc": "User-friendly command-line shell for UNIX-like operating systems",
+   "url": "https://fishshell.com",
+   "version": "4.9.3"
+  },
+  "fzf": {
+   "desc": "Command-line fuzzy finder written in Go",
+   "url": "https://junegunn.github.io/fzf/",
+   "version": "0.75.0"
+  },
+  "gh": {
+   "desc": "GitHub command-line tool",
+   "url": "https://cli.github.com/",
+   "version": "2.106.0"
+  },
+  "git": {
+   "desc": "Distributed revision control system",
+   "url": "https://git-scm.com",
+   "version": "2.56.1"
+  },
+  "git-delta": {
+   "desc": "Syntax-highlighting pager for git and diff output",
+   "url": "https://dandavison.github.io/delta/",
+   "version": "0.23.0"
+  },
+  "go": {
+   "desc": "Open source programming language to build simple/reliable/efficient software",
+   "url": "https://go.dev/",
+   "version": "1.27.4"
+  },
+  "htop": {
+   "desc": "Improved top (interactive process viewer)",
+   "url": "https://htop.dev/",
+   "version": "3.5.3"
+  },
+  "imagemagick": {
+   "desc": "Tools and libraries to manipulate images in select formats",
+   "url": "https://imagemagick.org",
+   "version": "7.1.2-36"
+  },
+  "jq": {
+   "desc": "Lightweight and flexible command-line JSON processor",
+   "url": "https://jqlang.github.io/jq/",
+   "version": "1.8.2"
+  },
+  "lazygit": {
+   "desc": "Simple terminal UI for git commands",
+   "url": "https://github.com/jesseduffield/lazygit/",
+   "version": "0.66.3"
+  },
+  "mpv": {
+   "desc": "Media player based on MPlayer and mplayer2",
+   "url": "https://mpv.io",
+   "version": "0.42.0"
+  },
+  "neovim": {
+   "desc": "Ambitious Vim-fork focused on extensibility and agility",
+   "url": "https://neovim.io/",
+   "version": "0.12.7"
+  },
+  "node": {
+   "desc": "Open-source, cross-platform JavaScript runtime environment",
+   "url": "https://nodejs.org/",
+   "version": "26.14.0"
+  },
+  "python-yq": {
+   "desc": "Command-line YAML and XML processor that wraps jq",
+   "url": "https://kislyuk.github.io/yq/",
+   "version": "4.4.5"
+  },
+  "ripgrep": {
+   "desc": "Search tool like grep and The Silver Searcher",
+   "url": "https://github.com/BurntSushi/ripgrep",
+   "version": "16.0.0"
+  },
+  "rustup": {
+   "desc": "Rust toolchain installer",
+   "url": "https://rust-lang.github.io/rustup/",
+   "version": "1.29.3"
+  },
+  "sevenzip": {
+   "desc": "7-Zip is a file archiver with a high compression ratio",
+   "url": "https://7-zip.org",
+   "version": "26.06"
+  },
+  "starship": {
+   "desc": "Cross-shell prompt for astronauts",
+   "url": "https://starship.rs/",
+   "version": "1.27.0"
+  },
+  "syncthing": {
+   "desc": "Open source continuous file synchronization application",
+   "url": "https://syncthing.net/",
+   "version": "2.1.7"
+  },
+  "tmux": {
+   "desc": "Terminal multiplexer",
+   "url": "https://tmux.github.io/",
+   "version": "3.8"
+  },
+  "vim": {
+   "desc": "Vi 'workalike' with many additional features",
+   "url": "https://www.vim.org/",
+   "version": "9.2.1439"
+  },
+  "wget": {
+   "desc": "Internet file retriever",
+   "url": "https://www.gnu.org/software/wget/",
+   "version": "1.25.0"
+  },
+  "yq": {
+   "desc": "Process YAML, JSON, XML, CSV and properties documents from the CLI",
+   "url": "https://github.com/mikefarah/yq",
+   "version": "4.54.3"
+  },
+  "zsh": {
+   "desc": "UNIX shell (command interpreter)",
+   "url": "https://www.zsh.org/",
+   "version": "5.9.2"
+  }
+ },
+ "cask": {
+  "alacritty": {
+   "desc": "GPU-accelerated terminal emulator",
+   "url": "https://github.com/alacritty/alacritty/",
+   "version": "0.17.0"
+  },
+  "audacity": {
+   "desc": "Multi-track audio editor and recorder",
+   "url": "https://www.audacityteam.org/",
+   "version": "4.0.2"
+  },
+  "bitwarden": {
+   "desc": "Open source desktop password manager with encrypted vault and autofilling",
+   "url": "https://bitwarden.com/",
+   "version": "2026.11.0"
+  },
+  "blender": {
+   "desc": "3D creation suite",
+   "url": "https://www.blender.org/",
+   "version": "5.3.0"
+  },
+  "brave-browser": {
+   "desc": "Web browser focusing on privacy",
+   "url": "https://brave.com/",
+   "version": "1.100.59.0,200.59"
+  },
+  "chromium": {
+   "desc": "Free and open-source web browser",
+   "url": "https://www.chromium.org/Home",
+   "version": "latest"
+  },
+  "dbeaver-community": {
+   "desc": "Universal database tool and SQL client",
+   "url": "https://dbeaver.io/",
+   "version": "26.3.0"
+  },
+  "discord": {
+   "desc": "Voice and text chat software",
+   "url": "https://discord.com/",
+   "version": "0.0.425"
+  },
+  "element": {
+   "desc": "Matrix collaboration client",
+   "url": "https://element.io/get-started",
+   "version": "1.12.36"
+  },
+  "firefox": {
+   "desc": "Web browser",
+   "url": "https://www.mozilla.org/firefox/",
+   "version": "161.0"
+  },
+  "gimp": {
+   "desc": "Free and open-source image editor",
+   "url": "https://www.gimp.org/",
+   "version": "3.2.8"
+  },
+  "godot": {
+   "desc": "2D and 3D game engine",
+   "url": "https://godotengine.org/",
+   "version": "4.7.2"
+  },
+  "google-chrome": {
+   "desc": "Web browser",
+   "url": "https://www.google.com/chrome/",
+   "version": "158.0.8127.89"
+  },
+  "handbrake-app": {
+   "desc": "Open-source video transcoder",
+   "url": "https://handbrake.fr/",
+   "version": "1.11.2"
+  },
+  "inkscape": {
+   "desc": "Vector graphics editor",
+   "url": "https://inkscape.org/",
+   "version": "1.4.4"
+  },
+  "kdenlive": {
+   "desc": "Free and Open Source Video Editor",
+   "url": "https://kdenlive.org/",
+   "version": "26.08.3"
+  },
+  "keepassxc": {
+   "desc": "Password manager app",
+   "url": "https://keepassxc.org/",
+   "version": "2.8.0,2.8.0-1"
+  },
+  "kitty": {
+   "desc": "GPU-based terminal emulator",
+   "url": "https://github.com/kovidgoyal/kitty",
+   "version": "0.51.1"
+  },
+  "krita": {
+   "desc": "Free and open-source painting and sketching program",
+   "url": "https://krita.org/",
+   "version": "5.3.5"
+  },
+  "libreoffice": {
+   "desc": "Free cross-platform office suite, fresh version",
+   "url": "https://www.libreoffice.org/",
+   "version": "26.8.3"
+  },
+  "obs": {
+   "desc": "Open-source software for live streaming and screen recording",
+   "url": "https://obsproject.com/",
+   "version": "33.0.3"
+  },
+  "obsidian": {
+   "desc": "Knowledge base that works on top of a local folder of plain text Markdown files",
+   "url": "https://obsidian.md/",
+   "version": "1.15.1"
+  },
+  "postman": {
+   "desc": "Collaboration platform for API development",
+   "url": "https://www.postman.com/",
+   "version": "12.39.2"
+  },
+  "qbittorrent": {
+   "desc": "Peer to peer Bitorrent client",
+   "url": "https://www.qbittorrent.org/",
+   "version": "5.2.3"
+  },
+  "signal": {
+   "desc": "Instant messaging application focusing on security",
+   "url": "https://signal.org/",
+   "version": "8.36.0"
+  },
+  "slack": {
+   "desc": "Team communication and collaboration software",
+   "url": "https://slack.com/",
+   "version": "4.53.292"
+  },
+  "spotify": {
+   "desc": "Music streaming service",
+   "url": "https://www.spotify.com/",
+   "version": "1.3.11.2657"
+  },
+  "steam": {
+   "desc": "Video game digital distribution service",
+   "url": "https://store.steampowered.com/about/",
+   "version": "6.1,1791918634,984652b88a9737e3f4e77c656d9ffa67d5042c2c"
+  },
+  "sublime-text": {
+   "desc": "Text editor for code, markup and prose",
+   "url": "https://www.sublimetext.com/",
+   "version": "4215"
+  },
+  "telegram-desktop": {
+   "desc": "Desktop client for Telegram messenger",
+   "url": "https://desktop.telegram.org/",
+   "version": "7.4.7"
+  },
+  "thunderbird": {
+   "desc": "Customizable email client",
+   "url": "https://www.thunderbird.net/en-US/",
+   "version": "161.0"
+  },
+  "transmission": {
+   "desc": "Open-source BitTorrent client",
+   "url": "https://transmissionbt.com/",
+   "version": "4.1.4"
+  },
+  "virtualbox": {
+   "desc": "Virtualiser for arm64 hardware",
+   "url": "https://www.virtualbox.org/",
+   "version": "7.2.22,175245"
+  },
+  "visual-studio-code": {
+   "desc": "Open-source code editor",
+   "url": "https://code.visualstudio.com/",
+   "version": "1.148.0"
+  },
+  "vlc": {
+   "desc": "Multimedia player",
+   "url": "https://www.videolan.org/vlc/",
+   "version": "3.0.24"
+  },
+  "vscodium": {
+   "desc": "Binary releases of VS Code without MS branding/telemetry/licensing",
+   "url": "https://github.com/VSCodium/vscodium",
+   "version": "1.143.17232"
+  },
+  "wireshark-app": {
+   "desc": "Network protocol analyzer",
+   "url": "https://www.wireshark.org/",
+   "version": "4.6.10"
+  },
+  "zoom": {
+   "desc": "Video communication and virtual meeting platform",
+   "url": "https://www.zoom.us/",
+   "version": "7.2.5.90525"
+  }
+ },
+ "choco": {
+  "7zip": {
+   "desc": "7-Zip is a file archiver with a high compression ratio.\n\n## Features\n- High compression ratio in [7z",
+   "url": "http://www.7-zip.org/",
+   "version": "26.6.0"
+  },
+  "Bat": {
+   "desc": "**Key features:**\n    - Syntax highlighting\n    - Git integration\n    - Show non-printable character",
+   "url": "https://github.com/sharkdp/bat",
+   "version": "0.27.0"
+  },
+  "Emacs": {
+   "desc": "GNU Emacs.\n\nAn extensible, customizable, free / libre text editor - and more.\n\nAt its core is an int",
+   "url": "http://www.gnu.org/software/emacs/",
+   "version": "30.1.0"
+  },
+  "Firefox": {
+   "desc": "Bringing together all kinds of awesomeness to make browsing better for you.\n\n## Features\n\n- A powerf",
+   "url": "https://www.mozilla.org/en-US/firefox/new/",
+   "version": "161.0.0"
+  },
+  "GoogleChrome": {
+   "desc": "Chrome is a fast, simple, and secure web browser, built for the modern web.\n\n### Notes\n\n- This packa",
+   "url": "https://www.google.com/chrome/browser/",
+   "version": "159.0.8154.34"
+  },
+  "InkScape": {
+   "desc": "Inkscape is an open-source vector graphics editor similar to Adobe Illustrator, Corel Draw, Freehand",
+   "url": "https://inkscape.org/",
+   "version": "1.4.4"
+  },
+  "Wget": {
+   "desc": "GNU Wget is a free software package for retrieving files using HTTP, HTTPS and FTP, the most widely-",
+   "url": "https://www.gnu.org/software/wget/",
+   "version": "1.25.0"
+  },
+  "alacritty": {
+   "desc": "![Alacritty - A fast, cross-platform, OpenGL terminal emulator](https://raw.githubusercontent.com/al",
+   "url": "https://alacritty.org/",
+   "version": "0.17.0"
+  },
+  "audacity": {
+   "desc": "Audacity is free, open source, cross-platform software for recording and editing sounds.\n\n## Feature",
+   "url": "https://audacityteam.org/",
+   "version": "3.7.9"
+  },
+  "bat": null,
+  "bitwarden": {
+   "desc": "Bitwarden, Inc. is the parent company of 8bit Solutions LLC.\n      \n      NAMED BEST PASSWORD MANAGE",
+   "url": "https://bitwarden.com/",
+   "version": "2026.11.0"
+  },
+  "blender": {
+   "desc": "Blender is a free and open-source professional-grade 3D computer graphics and video compositing prog",
+   "url": "https://www.blender.org/",
+   "version": "5.3.0"
+  },
+  "brave": {
+   "desc": "Brave is a free and open-source web browser developed by Brave Software Inc. based on the Chromium w",
+   "url": "https://brave.com/",
+   "version": "1.100.59"
+  },
+  "chromium": {
+   "desc": "Chromium is an open-source browser project that aims to build a safer, faster, and more stable way f",
+   "url": "http://www.chromium.org/Home",
+   "version": "152.0.7977.65"
+  },
+  "cmake": {
+   "desc": "CMake is an open-source, cross-platform family of tools designed to build, test and package software",
+   "url": "https://www.cmake.org/",
+   "version": "4.5.0"
+  },
+  "curl": {
+   "desc": "curl is used in command lines or scripts to transfer data. It is also used in cars, television sets,",
+   "url": "https://curl.se/",
+   "version": "8.23.0"
+  },
+  "dbeaver": {
+   "desc": "DBeaver is free and open source universal database tool for developers and database administrators.\n",
+   "url": "https://dbeaver.io/",
+   "version": "26.3.0"
+  },
+  "delta": {
+   "desc": "Delta provides language syntax-highlighting, within-line insertion/deletion detection, and restructu",
+   "url": "https://github.com/dandavison/delta",
+   "version": "0.23.0"
+  },
+  "discord": {
+   "desc": "Discord is an all-in-one voice and text chat for gamers that's free, secure, and works on both your ",
+   "url": "https://discord.com/",
+   "version": "1.0.9270"
+  },
+  "element-desktop": {
+   "desc": "Element (formerly known as Vector and Riot) is a Matrix web client built using the [Matrix React SDK",
+   "url": "https://riot.im/",
+   "version": "1.12.36"
+  },
+  "emacs": null,
+  "eza": {
+   "desc": "# eza\n\nA modern replacement for ls.\n\n---\n\n**eza** is a modern alternative for the venerable file-lis",
+   "url": "https://eza.rocks/",
+   "version": "0.23.5"
+  },
+  "fd": {
+   "desc": "*fd* is a simple, fast and user-friendly alternative to\n[*find*](https://www.gnu.org/software/findut",
+   "url": "https://github.com/sharkdp/fd",
+   "version": "10.5.2"
+  },
+  "ffmpeg": {
+   "desc": "FFmpeg is the leading multimedia framework, able to decode, encode, transcode, mux, demux, stream, f",
+   "url": "http://www.ffmpeg.org/",
+   "version": "9.1.0"
+  },
+  "filezilla": {
+   "desc": "FileZilla Client is a fast and reliable cross-platform FTP, FTPS and SFTP client with lots of useful",
+   "url": "http://filezilla-project.org/",
+   "version": "3.72.1"
+  },
+  "firefox": null,
+  "fish": null,
+  "fzf": {
+   "desc": "It's an interactive filter program for any kind of list; files, command\nhistory, processes, hostname",
+   "url": "https://github.com/junegunn/fzf",
+   "version": "0.75.0"
+  },
+  "gh": {
+   "desc": "gh is GitHub on the command line. It brings pull requests, issues, and other GitHub concepts to the ",
+   "url": "https://cli.github.com/",
+   "version": "2.106.0"
+  },
+  "gimp": {
+   "desc": "GIMP is a multi-platform photo manipulation tool. GIMP is an acronym for GNU Image Manipulation Prog",
+   "url": "https://www.gimp.org/",
+   "version": "3.2.8"
+  },
+  "git": {
+   "desc": "Git for Windows focuses on offering a lightweight, native set of tools that bring the full feature s",
+   "url": "https://git-for-windows.github.io/",
+   "version": "2.56.1.2"
+  },
+  "godot": {
+   "desc": "### Godot Engine\n\n#### 2D and 3D cross-platform game engine\n\nGodot Engine is a feature-packed, cross",
+   "url": "https://godotengine.org/",
+   "version": "4.7.2"
+  },
+  "golang": {
+   "desc": "![Gopher Image](https://cdn.jsdelivr.net/gh/mikeee/ChocoPackages/images/golang/gopher.png)\n\nThe Go p",
+   "url": "https://golang.org/",
+   "version": "1.27.4"
+  },
+  "googlechrome": null,
+  "handbrake": {
+   "desc": "## HandBrake\n\nHandBrake is an open-source video transcoder available for Linux, Mac, and Windows, li",
+   "url": "http://handbrake.fr/",
+   "version": "1.11.2"
+  },
+  "imagemagick": {
+   "desc": "ImageMagick\u00ae is a software suite to create, edit, compose, or convert bitmap images. It can read and",
+   "url": "https://www.imagemagick.org/",
+   "version": "7.1.2.2500"
+  },
+  "inkscape": null,
+  "jq": {
+   "desc": "`jq` is a lightweight and flexible command-line JSON processor.",
+   "url": "https://jqlang.github.io/jq/",
+   "version": "1.8.2"
+  },
+  "kdenlive": {
+   "desc": "Kdenlive is an acronym for KDE Non-Linear Video Editor. It is primarily aimed at the GNU/Linux platf",
+   "url": "https://kdenlive.org/",
+   "version": "26.8.3"
+  },
+  "keepassxc": {
+   "desc": "KeePassXC is a fork of [KeePassX](https://www.keepassx.org/) that [aims to incorporate stalled pull ",
+   "url": "https://keepassxc.org/",
+   "version": "2.8.0"
+  },
+  "krita": {
+   "desc": "Krita is a FREE and open source painting tool designed for concept artists, illustrators, matte and ",
+   "url": "https://krita.org/",
+   "version": "5.3.4.1"
+  },
+  "lazygit": {
+   "desc": "A simple terminal UI for git commands, written in Go with the gocui library.\n\nIf you're a mere morta",
+   "url": "https://github.com/jesseduffield/lazygit",
+   "version": "0.66.0"
+  },
+  "libreoffice-fresh": {
+   "desc": "LibreOffice is the free power-packed Open Source personal productivity suite for Windows, macOS and ",
+   "url": "https://www.libreoffice.org/",
+   "version": "26.8.3"
+  },
+  "mpv": {
+   "desc": "Deprecated in favor of the package named mpvio.  \n\nWhat's the difference between this package and `m",
+   "url": "https://sourceforge.net/projects/mpv-player-windows/",
+   "version": "2024.9.26"
+  },
+  "mpvio": {
+   "desc": "# Maintainer Note\n\nWhat's the difference between this package and `mpv`? None, but this package will",
+   "url": "https://sourceforge.net/projects/mpv-player-windows/",
+   "version": "0.41.0"
+  },
+  "neovim": {
+   "desc": "## Features\n\n### Extensible\n\n- API is first-class: discoverable, versioned, documented.\n- `MessagePa",
+   "url": "https://neovim.io/",
+   "version": "0.12.6"
+  },
+  "nodejs": {
+   "desc": "Node.js is a JavaScript runtime built on Chrome's V8 JavaScript engine. Node.js uses an event-driven",
+   "url": "http://nodejs.org/",
+   "version": "26.14.0"
+  },
+  "obs-studio": {
+   "desc": "![](https://cdn.jsdelivr.net/gh/aeliussaionji/chocopkgs@979a823c98cedde055c6004aebfc6d8a7bdef796/ico",
+   "url": "https://obsproject.com/",
+   "version": "33.0.3"
+  },
+  "obsidian": {
+   "desc": "# A second brain, for you, forever.\n\nObsidian is a powerful knowledge base that works on top of a lo",
+   "url": "https://obsidian.md/",
+   "version": "1.15.1"
+  },
+  "postman": {
+   "desc": "Postman helps you be more efficient while working with APIs. Using Postman, you can construct comple",
+   "url": "https://www.postman.com/",
+   "version": "12.39.1"
+  },
+  "qbittorrent": {
+   "desc": "qBittorrent is a free software cross-platform BitTorrent client GUI written with Qt4.\nThe program us",
+   "url": "http://www.qbittorrent.org/index.php",
+   "version": "5.3.1"
+  },
+  "ripgrep": {
+   "desc": "ripgrep is a command line search tool that combines the usability of The Silver Searcher (an ack clo",
+   "url": "https://github.com/BurntSushi/ripgrep",
+   "version": "16.0.0"
+  },
+  "rustup.install": {
+   "desc": "This package installs [**rustup**](https://rustup.rs/) the toolchain installer for [**The Rust Progr",
+   "url": "https://rustup.rs/",
+   "version": "1.27.1"
+  },
+  "signal": {
+   "desc": "Signal is an encrypted communications application. It uses the Internet to send one-to-one and group",
+   "url": "https://signal.org/",
+   "version": "8.36.0"
+  },
+  "slack": {
+   "desc": "## Slack\n\nSlack is a collaboration hub for work, no matter what work you do. It\u2019s a place where conv",
+   "url": "https://slack.com/",
+   "version": "4.53.292"
+  },
+  "spotify": {
+   "desc": "Spotify is a digital music service that gives you access to millions of songs.\n\n## Features\n\n- Music",
+   "url": "http://spotify.com/",
+   "version": "1.3.11.2657"
+  },
+  "starship": {
+   "desc": "Starship is the minimal, blazing fast, and extremely customizable prompt for any shell!\n            ",
+   "url": "https://starship.rs/",
+   "version": "1.27.0"
+  },
+  "steam": {
+   "desc": "Steam is a video game digital distribution service and storefront by Valve.\n\n**NOTE**: This package ",
+   "url": "https://store.steampowered.com/",
+   "version": "3.10.91.91241028"
+  },
+  "sublimetext4": {
+   "desc": "The sophisticated text editor for code, markup and prose.",
+   "url": "https://www.sublimetext.com/",
+   "version": "4.0.0.421500"
+  },
+  "syncthing": {
+   "desc": "Syncthing replaces proprietary sync and cloud services with something open, trustworthy and decentra",
+   "url": "https://syncthing.net/",
+   "version": "2.1.7"
+  },
+  "telegram": {
+   "desc": "Pure instant messaging \u2014 simple, fast, secure, and synced across all your devices. Over 200 million ",
+   "url": "https://desktop.telegram.org/",
+   "version": "7.4.7"
+  },
+  "thunderbird": {
+   "desc": "Thunderbird is a free email application that's easy to set up and customize and it's loaded with gre",
+   "url": "https://www.mozilla.org/en/thunderbird/",
+   "version": "161.0.0"
+  },
+  "transmission": {
+   "desc": "## Transmission Torrent Client\nTransmission is a cross-platform BitTorrent client that is open sourc",
+   "url": "https://transmissionbt.com/",
+   "version": "4.1.4"
+  },
+  "vim": {
+   "desc": "Vim is a highly configurable text editor built to enable efficient text editing. It is an improved v",
+   "url": "https://www.vim.org/",
+   "version": "9.2.1434"
+  },
+  "virtualbox": {
+   "desc": "VirtualBox is a cross-platform virtualization application. It installs on existing Intel or AMD-base",
+   "url": "https://www.virtualbox.org/",
+   "version": "7.2.22"
+  },
+  "vlc": {
+   "desc": "VLC is a free and open source cross-platform multimedia player and framework that plays most multime",
+   "url": "http://www.videolan.org/vlc/",
+   "version": "3.0.24"
+  },
+  "vscode": {
+   "desc": "Build and debug modern web and cloud applications. Code is free and available on your favorite platf",
+   "url": "https://code.visualstudio.com/",
+   "version": "1.148.0"
+  },
+  "vscodium": {
+   "desc": "Free/Libre Open Source Software binaries of [VS Code](https://community.chocolatey.org/packages/vsco",
+   "url": "https://vscodium.com/",
+   "version": "1.143.17232"
+  },
+  "wget": null,
+  "wireshark": {
+   "desc": "Wireshark is the world\u2019s foremost and widely-used network protocol analyzer. It lets you see what\u2019s ",
+   "url": "http://www.wireshark.org/",
+   "version": "4.6.10"
+  },
+  "yq": {
+   "desc": "The aim of the project is to be the jq or sed of yaml files.",
+   "url": "https://mikefarah.gitbook.io/yq/",
+   "version": "4.54.3"
+  },
+  "zoom": {
+   "desc": "Zoom unifies cloud video conferencing, simple online meetings, group messaging, and a software-defin",
+   "url": "https://zoom.us/",
+   "version": "7.2.5.51704"
+  }
+ },
+ "flatpak": {
+  "com.bitwarden.desktop": {
+   "desc": "A secure and free password manager for all of your devices",
+   "url": "https://www.bitwarden.com/",
+   "version": "2026.11.0"
+  },
+  "com.brave.Browser": {
+   "desc": "Fast Internet, AI, Adblock",
+   "url": "https://brave.com",
+   "version": "1.100.59"
+  },
+  "com.discordapp.Discord": {
+   "desc": "Talk, play, hang out",
+   "url": "https://discord.com",
+   "version": "1.0.171"
+  },
+  "com.getpostman.Postman": {
+   "desc": "API Development Environment",
+   "url": "https://www.postman.com",
+   "version": "12.38.6"
+  },
+  "com.google.Chrome": {
+   "desc": "The browser built to be yours",
+   "url": "https://chrome.google.com/",
+   "version": "158.0.8127.88-1"
+  },
+  "com.obsproject.Studio": {
+   "desc": "Live stream and record videos",
+   "url": "https://obsproject.com",
+   "version": "33.0.3"
+  },
+  "com.slack.Slack": {
+   "desc": "Business communication",
+   "url": "https://slack.com",
+   "version": "4.53.280"
+  },
+  "com.spotify.Client": {
+   "desc": "Online music streaming service",
+   "url": "https://www.spotify.com",
+   "version": "1.2.95.453.g0eeebbed"
+  },
+  "com.sublimetext.three": null,
+  "com.transmissionbt.Transmission": {
+   "desc": "\u0646\u0632\u0651\u0644 \u0648\u0634\u0627\u0631\u0643 \u0645\u0644\u0641\u0627\u062a \u0639\u0628\u0631 \u00ab\u0628\u062a \u062a\u0648\u0631\u0646\u062a\u00bb",
+   "url": "https://transmissionbt.com/",
+   "version": "4.1.4"
+  },
+  "com.valvesoftware.Steam": {
+   "desc": "Launcher for the Steam software distribution service",
+   "url": "https://store.steampowered.com/",
+   "version": "1.0.0.87"
+  },
+  "com.visualstudio.code": {
+   "desc": "Code editing. Redefined.",
+   "url": "https://code.visualstudio.com",
+   "version": "1.145.3"
+  },
+  "com.visualstudio.code-oss": null,
+  "com.vscodium.codium": {
+   "desc": "Telemetry-less code editing",
+   "url": "https://vscodium.com/",
+   "version": "1.143.17232"
+  },
+  "fr.handbrake.ghb": {
+   "desc": "Video Transcoder",
+   "url": "https://handbrake.fr/",
+   "version": "1.11.2"
+  },
+  "im.riot.Riot": {
+   "desc": "Secure communications platform built around you",
+   "url": "https://element.io/",
+   "version": "1.12.36"
+  },
+  "io.dbeaver.DBeaverCommunity": {
+   "desc": "Free Universal Database Tool",
+   "url": "https://dbeaver.io",
+   "version": "26.2.5"
+  },
+  "io.mpv.Mpv": {
+   "desc": "A free, open source, and cross-platform media player",
+   "url": "https://mpv.io/",
+   "version": "0.42.0"
+  },
+  "io.neovim.nvim": {
+   "desc": "Vim-fork focused on extensibility and usability",
+   "url": "https://neovim.io/",
+   "version": "0.12.6"
+  },
+  "md.obsidian.Obsidian": {
+   "desc": "Markdown-based knowledge base",
+   "url": "https://obsidian.md/",
+   "version": "1.15.1"
+  },
+  "net.lutris.Lutris": {
+   "desc": "\u0645\u0646\u0635\u0651\u064e\u0629 \u062d\u0641\u0638 \u0623\u0644\u0639\u0627\u0628 \u0627\u0644\u0641\u064a\u062f\u064a\u0648",
+   "url": "https://lutris.net",
+   "version": "0.5.23"
+  },
+  "org.audacityteam.Audacity": {
+   "desc": "Audacity is the world's most popular audio editing and recording app",
+   "url": "https://www.audacityteam.org/",
+   "version": "3.7.8"
+  },
+  "org.blender.Blender": {
+   "desc": "Free and open source 3D creation suite",
+   "url": "https://www.blender.org",
+   "version": "5.3"
+  },
+  "org.chromium.Chromium": {
+   "desc": "The web browser from Chromium project",
+   "url": "https://www.chromium.org/Home",
+   "version": "158.0.8127.88"
+  },
+  "org.filezillaproject.Filezilla": {
+   "desc": "Fast and reliable FTP client",
+   "url": "https://filezilla-project.org/",
+   "version": "3.72.1"
+  },
+  "org.gimp.GIMP": {
+   "desc": "\u0421\u0442\u0432\u0430\u0440\u044d\u043d\u043d\u0435 \u0456 \u0440\u044d\u0434\u0430\u0433\u0430\u0432\u0430\u043d\u043d\u0435 \u0432\u0456\u0434\u0430\u0440\u044b\u0441\u0430\u045e \u043d\u0430 \u043f\u0440\u0430\u0444\u0435\u0441\u0456\u044f\u043d\u0430\u043b\u044c\u043d\u044b\u043c \u0443\u0437\u0440\u043e\u045e\u043d\u0456",
+   "url": "https://www.gimp.org/",
+   "version": "3.2.8"
+  },
+  "org.gnu.emacs": {
+   "desc": "An extensible text editor",
+   "url": "https://www.gnu.org/software/emacs",
+   "version": "31.1"
+  },
+  "org.godotengine.Godot": {
+   "desc": "Easily create 2D and 3D games",
+   "url": "https://godotengine.org/",
+   "version": "4.7.2"
+  },
+  "org.inkscape.Inkscape": {
+   "desc": "\u0645\u062d\u0631\u0631 \u0627\u0644\u0631\u0633\u0648\u0645\u0627\u062a \u0627\u0644\u0634\u0639\u0627\u0639\u064a\u0629",
+   "url": "https://inkscape.org",
+   "version": "1.4.4"
+  },
+  "org.kde.kdenlive": {
+   "desc": "\u0645\u062d\u0631\u0651\u0631 \u0641\u064a\u062f\u064a\u0648\u0647\u0627\u062a",
+   "url": "https://kdenlive.org/?mtm_campaign=appstream_data&mtm_kwd=homepage",
+   "version": "26.08.3"
+  },
+  "org.kde.krita": {
+   "desc": "\u0631\u0633\u0645 \u0631\u0642\u0645\u064a\u0651\u060c \u062d\u0631\u064a\u0651\u0629 \u0625\u0628\u062f\u0627\u0639\u064a\u0651\u0629",
+   "url": "https://www.krita.org/",
+   "version": "5.3.5"
+  },
+  "org.keepassxc.KeePassXC": {
+   "desc": "Secure and Full-featured Password Manager",
+   "url": "https://keepassxc.org",
+   "version": "2.8.0"
+  },
+  "org.libreoffice.LibreOffice": {
+   "desc": "The LibreOffice productivity suite",
+   "url": "http://www.libreoffice.org/discover/libreoffice/",
+   "version": "26.8.3.1"
+  },
+  "org.mozilla.Thunderbird": null,
+  "org.mozilla.firefox": {
+   "desc": "Fast, Private & Safe Web Browser",
+   "url": "https://www.mozilla.org/firefox/",
+   "version": "161.0"
+  },
+  "org.qbittorrent.qBittorrent": {
+   "desc": "An open-source Bittorrent client",
+   "url": "https://www.qbittorrent.org/",
+   "version": "5.3.1"
+  },
+  "org.signal.Signal": {
+   "desc": "Private messenger",
+   "url": "https://signal.org/",
+   "version": "8.36.0"
+  },
+  "org.telegram.desktop": {
+   "desc": "New era of messaging",
+   "url": "https://desktop.telegram.org/",
+   "version": "7.4.4"
+  },
+  "org.videolan.VLC": {
+   "desc": "VLC media player, the open-source multimedia player",
+   "url": "https://www.videolan.org/vlc/",
+   "version": "3.0.24"
+  },
+  "org.vim.Vim": {
+   "desc": "The ubiquitous text editor",
+   "url": "https://www.vim.org/",
+   "version": "9.2.1161"
+  },
+  "org.wireshark.Wireshark": {
+   "desc": "Network protocol analyzer (without capture support)",
+   "url": "https://www.wireshark.org",
+   "version": "4.6.10"
+  },
+  "us.zoom.Zoom": {
+   "desc": "Video Conferencing, Web Conferencing, Webinars, Screen Sharing",
+   "url": "https://zoom.us",
+   "version": "7.2.5.6661"
+  }
+ },
+ "nix": {
+  "_7zz": {
+   "desc": "Command line version of the 7-Zip archiver utility",
+   "url": "https://7-zip.org",
+   "version": "26.06"
+  },
+  "alacritty": {
+   "desc": "Cross-platform, GPU-accelerated terminal emulator",
+   "url": "https://github.com/alacritty/alacritty",
+   "version": "0.17.0"
+  },
+  "audacity": {
+   "desc": "Sound editor with graphical UI",
+   "url": "https://www.audacityteam.org",
+   "version": "4.0.0"
+  },
+  "bat": {
+   "desc": "Cat(1) clone with syntax highlighting and Git integration",
+   "url": "https://github.com/sharkdp/bat",
+   "version": "0.27.0"
+  },
+  "bitwarden-desktop": {
+   "desc": "Secure and free password manager for all of your devices",
+   "url": "https://bitwarden.com",
+   "version": "2026.11.0"
+  },
+  "blender": {
+   "desc": "3D Creation/Animation/Publishing System",
+   "url": "https://www.blender.org",
+   "version": "5.2.3"
+  },
+  "brave": {
+   "desc": "Privacy-oriented browser for Desktop and Laptop computers",
+   "url": "https://brave.com/",
+   "version": "1.100.59"
+  },
+  "btop": {
+   "desc": "Monitor of resources",
+   "url": "https://github.com/aristocratos/btop",
+   "version": "1.4.8"
+  },
+  "chromium": {
+   "desc": "Open source web browser from Google",
+   "url": "https://www.chromium.org/",
+   "version": "158.0.8127.88"
+  },
+  "cmake": {
+   "desc": "Cross-platform, open-source build system generator",
+   "url": "https://cmake.org/",
+   "version": "4.5.0"
+  },
+  "curl": {
+   "desc": "Command line tool for transferring files with URL syntax",
+   "url": "https://curl.se/",
+   "version": "8.23.0"
+  },
+  "dbeaver-bin": {
+   "desc": "Universal SQL Client for developers, DBA and analysts. Supports MySQL, PostgreSQL, MariaDB, SQLite, and more",
+   "url": "https://dbeaver.io/",
+   "version": "26.2.5.2"
+  },
+  "delta": {
+   "desc": "Syntax-highlighting pager for git",
+   "url": "https://github.com/dandavison/delta",
+   "version": "0.23.0"
+  },
+  "discord": {
+   "desc": "All-in-one cross-platform voice and text chat for gamers",
+   "url": "https://discordapp.com/",
+   "version": "1.0.171"
+  },
+  "element-desktop": {
+   "desc": "Matrix client for desktop",
+   "url": "https://element.io/",
+   "version": "1.12.33"
+  },
+  "emacs": {
+   "desc": "Extensible, customizable GNU text editor",
+   "url": "https://www.gnu.org/software/emacs/",
+   "version": "31.1"
+  },
+  "eza": {
+   "desc": "Modern, maintained replacement for ls",
+   "url": "https://github.com/eza-community/eza",
+   "version": "0.23.5"
+  },
+  "fd": {
+   "desc": "Simple, fast and user-friendly alternative to find",
+   "url": "https://github.com/sharkdp/fd",
+   "version": "10.5.2"
+  },
+  "ffmpeg": {
+   "desc": "Complete, cross-platform solution to record, convert and stream audio and video",
+   "url": "https://www.ffmpeg.org/",
+   "version": "9.0.2"
+  },
+  "filezilla": {
+   "desc": "Graphical FTP, FTPS and SFTP client",
+   "url": "https://filezilla-project.org/",
+   "version": "3.72.1"
+  },
+  "firefox": {
+   "desc": "Web browser built from Firefox source tree",
+   "url": "http://www.mozilla.com/en-US/firefox/",
+   "version": "161.0"
+  },
+  "fish": {
+   "desc": "Smart and user-friendly command line shell",
+   "url": "https://fishshell.com/",
+   "version": "4.9.3"
+  },
+  "fzf": {
+   "desc": "Command-line fuzzy finder written in Go",
+   "url": "https://github.com/junegunn/fzf",
+   "version": "0.75.0"
+  },
+  "gh": {
+   "desc": "GitHub CLI tool",
+   "url": "https://cli.github.com/",
+   "version": "2.106.0"
+  },
+  "gimp": {
+   "desc": "GNU Image Manipulation Program",
+   "url": "https://www.gimp.org/",
+   "version": "3.2.8"
+  },
+  "git": {
+   "desc": "Distributed version control system",
+   "url": "https://git-scm.com/",
+   "version": "2.56.1"
+  },
+  "go": {
+   "desc": "Go Programming language",
+   "url": "https://go.dev/",
+   "version": "1.27.4"
+  },
+  "godot_4": {
+   "desc": "Free and Open Source 2D and 3D game engine",
+   "url": "https://godotengine.org",
+   "version": "4.7.2-stable"
+  },
+  "google-chrome": {
+   "desc": "Freeware web browser developed by Google",
+   "url": "https://www.google.com/chrome/browser/",
+   "version": "158.0.8127.88"
+  },
+  "handbrake": {
+   "desc": "Tool for converting video files and ripping DVDs",
+   "url": "https://handbrake.fr/",
+   "version": "1.11.2"
+  },
+  "htop": {
+   "desc": "Interactive process viewer",
+   "url": "https://htop.dev",
+   "version": "3.5.3"
+  },
+  "imagemagick": {
+   "desc": "Software suite to create, edit, compose, or convert bitmap images",
+   "url": "http://www.imagemagick.org/",
+   "version": "7.1.2-36"
+  },
+  "inkscape": {
+   "desc": "Vector graphics editor",
+   "url": "https://www.inkscape.org",
+   "version": "1.4.4"
+  },
+  "jq": {
+   "desc": "Lightweight and flexible command-line JSON processor",
+   "url": "https://jqlang.github.io/jq/",
+   "version": "1.8.2"
+  },
+  "kdePackages.kdenlive": {
+   "desc": "Free and open source video editor, based on MLT Framework and KDE Frameworks",
+   "url": "https://invent.kde.org/multimedia/kdenlive",
+   "version": "26.08.3"
+  },
+  "keepassxc": {
+   "desc": "Offline password manager with many features",
+   "url": "https://keepassxc.org/",
+   "version": "2.8.0"
+  },
+  "kitty": {
+   "desc": "Fast, feature-rich, GPU based terminal emulator",
+   "url": "https://github.com/kovidgoyal/kitty",
+   "version": "0.51.1"
+  },
+  "krita": {
+   "desc": "Free and open source painting application",
+   "url": "https://krita.org/",
+   "version": "6.0.4.1"
+  },
+  "lazygit": {
+   "desc": "Simple terminal UI for git commands",
+   "url": "https://github.com/jesseduffield/lazygit",
+   "version": "0.66.3"
+  },
+  "lutris": {
+   "desc": "Open Source gaming platform for GNU/Linux",
+   "url": "https://lutris.net",
+   "version": "0.5.23"
+  },
+  "mpv": {
+   "desc": "General-purpose media player, fork of MPlayer and mplayer2",
+   "url": "https://mpv.io",
+   "version": "0.42.0"
+  },
+  "neovim": {
+   "desc": "Vim text editor fork focused on extensibility and agility",
+   "url": "https://neovim.io",
+   "version": "0.12.6"
+  },
+  "nodejs": {
+   "desc": "Event-driven I/O framework for the V8 JavaScript engine",
+   "url": "https://nodejs.org",
+   "version": "24.22.3"
+  },
+  "obs-studio": {
+   "desc": "Free and open source software for video recording and live streaming",
+   "url": "https://obsproject.com",
+   "version": "33.0.3"
+  },
+  "obsidian": {
+   "desc": "Powerful knowledge base that works on top of a local folder of plain text Markdown files",
+   "url": "https://obsidian.md",
+   "version": "1.15.1"
+  },
+  "postman": {
+   "desc": "API Development Environment",
+   "url": "https://www.getpostman.com",
+   "version": "12.20.1"
+  },
+  "qbittorrent": {
+   "desc": "Featureful free software BitTorrent client",
+   "url": "https://www.qbittorrent.org",
+   "version": "5.3.1"
+  },
+  "ripgrep": {
+   "desc": "Utility that combines the usability of The Silver Searcher with the raw speed of grep",
+   "url": "https://github.com/BurntSushi/ripgrep",
+   "version": "16.0.0"
+  },
+  "rustup": {
+   "desc": "Rust toolchain installer",
+   "url": "https://www.rustup.rs/",
+   "version": "1.29.3"
+  },
+  "signal-desktop": {
+   "desc": "Private, simple, and secure messenger",
+   "url": "https://signal.org/",
+   "version": "8.36.0"
+  },
+  "slack": {
+   "desc": "Desktop client for Slack",
+   "url": "https://slack.com",
+   "version": "4.53.287"
+  },
+  "spotify": {
+   "desc": "Play music from the Spotify music service",
+   "url": "https://www.spotify.com/",
+   "version": "1.2.95.453.g0eeebbed"
+  },
+  "starship": {
+   "desc": "Minimal, blazing fast, and extremely customizable prompt for any shell",
+   "url": "https://starship.rs",
+   "version": "1.27.0"
+  },
+  "steam": {
+   "desc": "Digital distribution platform",
+   "url": "https://store.steampowered.com/",
+   "version": "1.0.0.87"
+  },
+  "sublime4": {
+   "desc": "Sophisticated text editor for code, markup and prose",
+   "url": "https://www.sublimetext.com/",
+   "version": "4215"
+  },
+  "syncthing": {
+   "desc": "Open Source Continuous File Synchronization",
+   "url": "https://syncthing.net/",
+   "version": "2.1.7"
+  },
+  "telegram-desktop": {
+   "desc": "Telegram Desktop messaging app",
+   "url": "https://desktop.telegram.org/",
+   "version": "7.4.4"
+  },
+  "thunderbird": {
+   "desc": "Full-featured e-mail client",
+   "url": "https://www.thunderbird.net/",
+   "version": "161.0"
+  },
+  "tmux": {
+   "desc": "Terminal multiplexer",
+   "url": "https://tmux.github.io/",
+   "version": "3.8"
+  },
+  "transmission_4-gtk": {
+   "desc": "Fast, easy and free BitTorrent client",
+   "url": "https://www.transmissionbt.com/",
+   "version": "4.1.4"
+  },
+  "vim": {
+   "desc": "Most popular clone of the VI editor",
+   "url": "https://www.vim.org",
+   "version": "9.2.1252"
+  },
+  "virtualbox": {
+   "desc": "PC emulator",
+   "url": "https://www.virtualbox.org/",
+   "version": "7.2.22"
+  },
+  "vlc": {
+   "desc": "Cross-platform media player and streaming server",
+   "url": "https://www.videolan.org/vlc/",
+   "version": "3.0.24"
+  },
+  "vscode": {
+   "desc": "Code editor developed by Microsoft",
+   "url": "https://code.visualstudio.com/",
+   "version": "1.148.0"
+  },
+  "vscodium": {
+   "desc": "Open source source code editor developed by Microsoft for Windows,\nLinux and macOS (VS Code without MS branding/telemetry/licensing)\n",
+   "url": "https://github.com/VSCodium/vscodium",
+   "version": "1.143.17232"
+  },
+  "wget": {
+   "desc": "Tool for retrieving files using HTTP, HTTPS, and FTP",
+   "url": "https://www.gnu.org/software/wget/",
+   "version": "1.25.0"
+  },
+  "wireshark": {
+   "desc": "Powerful network protocol analyzer",
+   "url": "https://www.wireshark.org",
+   "version": "4.6.10"
+  },
+  "yq-go": {
+   "desc": "Portable command-line YAML processor",
+   "url": "https://mikefarah.gitbook.io/yq/",
+   "version": "4.54.1"
+  },
+  "zoom-us": {
+   "desc": "zoom.us video conferencing application",
+   "url": "https://zoom.us/",
+   "version": "7.2.5.6661"
+  },
+  "zsh": {
+   "desc": "Z shell",
+   "url": "https://www.zsh.org/",
+   "version": "5.9.2"
+  }
+ },
+ "pacman": {
+  "7zip": {
+   "desc": "File archiver for extremely high compression",
+   "url": "https://www.7-zip.org",
+   "version": "26.06-1"
+  },
+  "alacritty": {
+   "desc": "A cross-platform, GPU-accelerated terminal emulator",
+   "url": "https://github.com/alacritty/alacritty",
+   "version": "0.17.0-1"
+  },
+  "audacity": {
+   "desc": "A program that lets you manipulate digital audio waveforms",
+   "url": "https://audacityteam.org",
+   "version": "1:3.7.9-1"
+  },
+  "bat": {
+   "desc": "Cat clone with syntax highlighting and git integration",
+   "url": "https://github.com/sharkdp/bat",
+   "version": "0.27.0-1"
+  },
+  "bitwarden": {
+   "desc": "A secure and free password manager for all of your devices",
+   "url": "https://github.com/bitwarden/clients/tree/main/apps/desktop",
+   "version": "2026.3.1-2"
+  },
+  "blender": {
+   "desc": "A fully integrated 3D graphics creation suite",
+   "url": "https://www.blender.org",
+   "version": "17:5.3.0-1"
+  },
+  "btop": {
+   "desc": "A monitor of system resources, bpytop ported to C++",
+   "url": "https://github.com/aristocratos/btop",
+   "version": "1.4.8-1"
+  },
+  "chromium": {
+   "desc": "A web browser built for speed, simplicity, and security",
+   "url": "https://www.chromium.org/Home",
+   "version": "158.0.8127.88-2"
+  },
+  "cmake": {
+   "desc": "A cross-platform open-source make system",
+   "url": "https://www.cmake.org/",
+   "version": "4.5.1-1"
+  },
+  "code": {
+   "desc": "The Open Source build of Visual Studio Code (vscode) editor",
+   "url": "https://github.com/microsoft/vscode",
+   "version": "1.138.0-2"
+  },
+  "curl": {
+   "desc": "command line tool and library for transferring data with URLs",
+   "url": "https://curl.se/",
+   "version": "8.23.0-2"
+  },
+  "dbeaver": {
+   "desc": "Free universal SQL Client for developers and database administrators (community edition)",
+   "url": "https://dbeaver.io/",
+   "version": "26.2.5.2-1"
+  },
+  "discord": {
+   "desc": "All-in-one voice and text chat for gamers",
+   "url": "https://discord.com",
+   "version": "1:1.0.171-2"
+  },
+  "element-desktop": {
+   "desc": "Glossy Matrix collaboration client \u2014 desktop version.",
+   "url": "https://element.io",
+   "version": "1.12.25-1"
+  },
+  "emacs": {
+   "desc": "The extensible, customizable, self-documenting real-time display editor",
+   "url": "https://www.gnu.org/software/emacs/emacs.html",
+   "version": "31.1-2"
+  },
+  "eza": {
+   "desc": "A modern replacement for ls (community fork of exa)",
+   "url": "https://github.com/eza-community/eza",
+   "version": "0.23.5-2"
+  },
+  "fd": {
+   "desc": "Simple, fast and user-friendly alternative to find",
+   "url": "https://github.com/sharkdp/fd",
+   "version": "10.5.2-1"
+  },
+  "ffmpeg": {
+   "desc": "Complete solution to record, convert and stream audio and video",
+   "url": "https://ffmpeg.org",
+   "version": "2:9.1-2"
+  },
+  "filezilla": {
+   "desc": "Fast and reliable FTP, FTPS and SFTP client",
+   "url": "https://filezilla-project.org",
+   "version": "3.72.1-1"
+  },
+  "firefox": {
+   "desc": "Fast, Private & Safe Web Browser",
+   "url": "https://www.firefox.com/",
+   "version": "161.0-2"
+  },
+  "fish": {
+   "desc": "Smart and user friendly shell intended mostly for interactive use",
+   "url": "https://fishshell.com/",
+   "version": "4.9.3-1"
+  },
+  "fzf": {
+   "desc": "Command-line fuzzy finder",
+   "url": "https://github.com/junegunn/fzf",
+   "version": "0.75.0-1"
+  },
+  "gimp": {
+   "desc": "GNU Image Manipulation Program",
+   "url": "https://www.gimp.org/",
+   "version": "3.2.8-2"
+  },
+  "git": {
+   "desc": "the fast distributed version control system",
+   "url": "https://git-scm.com/",
+   "version": "2.56.1-1"
+  },
+  "git-delta": {
+   "desc": "Syntax-highlighting pager for git and diff output",
+   "url": "https://dandavison.github.io/delta/",
+   "version": "0.23.0-1"
+  },
+  "github-cli": {
+   "desc": "The GitHub CLI",
+   "url": "https://github.com/cli/cli",
+   "version": "2.106.0-1"
+  },
+  "go": {
+   "desc": "Core compiler tools for the Go programming language",
+   "url": "https://go.dev/",
+   "version": "2:1.27.4-1"
+  },
+  "go-yq": {
+   "desc": "Portable command-line YAML processor",
+   "url": "https://github.com/mikefarah/yq",
+   "version": "4.54.1-1"
+  },
+  "godot": {
+   "desc": "Advanced cross-platform 2D and 3D game engine",
+   "url": "https://godotengine.org/",
+   "version": "4.7.2-2"
+  },
+  "handbrake": {
+   "desc": "Multithreaded video transcoder",
+   "url": "https://handbrake.fr/",
+   "version": "1.11.2-1"
+  },
+  "htop": {
+   "desc": "Interactive process viewer",
+   "url": "https://htop.dev/",
+   "version": "3.5.3-1"
+  },
+  "imagemagick": {
+   "desc": "An image viewing/manipulation program",
+   "url": "https://www.imagemagick.org/",
+   "version": "7.1.2.36-2"
+  },
+  "inkscape": {
+   "desc": "Professional vector graphics editor",
+   "url": "https://inkscape.org/",
+   "version": "1.4.4-8"
+  },
+  "jq": {
+   "desc": "Command-line JSON processor",
+   "url": "https://jqlang.github.io/jq/",
+   "version": "1.8.2-1"
+  },
+  "kdenlive": {
+   "desc": "A non-linear video editor for Linux using the MLT video framework",
+   "url": "https://apps.kde.org/kdenlive/",
+   "version": "26.08.3-1"
+  },
+  "keepassxc": {
+   "desc": "Cross-platform community-driven port of Keepass password manager",
+   "url": "https://keepassxc.org/",
+   "version": "2.8.0-4"
+  },
+  "kitty": {
+   "desc": "A modern, hackable, featureful, OpenGL-based terminal emulator",
+   "url": "https://github.com/kovidgoyal/kitty",
+   "version": "0.51.1-1"
+  },
+  "krita": {
+   "desc": "Edit and paint images",
+   "url": "https://krita.org",
+   "version": "6.0.5-1"
+  },
+  "lazygit": {
+   "desc": "Simple terminal UI for git commands",
+   "url": "https://github.com/jesseduffield/lazygit",
+   "version": "0.66.3-1"
+  },
+  "libreoffice-fresh": {
+   "desc": "LibreOffice branch which contains new features and program enhancements",
+   "url": "https://www.libreoffice.org/",
+   "version": "26.8.3-1"
+  },
+  "lutris": {
+   "desc": "Open Gaming Platform",
+   "url": "https://lutris.net",
+   "version": "0.5.23-2"
+  },
+  "mpv": {
+   "desc": "a free, open source, and cross-platform media player",
+   "url": "https://mpv.io/",
+   "version": "1:0.42.0-3"
+  },
+  "neovim": {
+   "desc": "Fork of Vim aiming to improve user experience, plugins, and GUIs",
+   "url": "https://neovim.io",
+   "version": "0.12.6-1"
+  },
+  "nodejs": {
+   "desc": "Evented I/O for V8 javascript (\"Current\" release)",
+   "url": "https://nodejs.org/",
+   "version": "26.13.1-2"
+  },
+  "obs-studio": {
+   "desc": "Free, open source software for live streaming and recording",
+   "url": "https://obsproject.com",
+   "version": "33.0.3-1"
+  },
+  "obsidian": {
+   "desc": "A powerful knowledge base that works on top of a local folder of plain text Markdown files",
+   "url": "https://obsidian.md",
+   "version": "1.15.1-1"
+  },
+  "qbittorrent": {
+   "desc": "An advanced BitTorrent client programmed in C++, based on Qt toolkit and libtorrent-rasterbar",
+   "url": "https://www.qbittorrent.org",
+   "version": "5.3.1-1"
+  },
+  "ripgrep": {
+   "desc": "A search tool that combines the usability of ag with the raw speed of grep",
+   "url": "https://github.com/BurntSushi/ripgrep",
+   "version": "16.0.0-1"
+  },
+  "rustup": {
+   "desc": "The Rust toolchain installer",
+   "url": "https://github.com/rust-lang/rustup.rs",
+   "version": "1.29.3-1"
+  },
+  "signal-desktop": {
+   "desc": "Signal Private Messenger for Linux",
+   "url": "https://signal.org",
+   "version": "8.36.0-1"
+  },
+  "starship": {
+   "desc": "The cross-shell prompt for astronauts",
+   "url": "https://starship.rs/",
+   "version": "1.27.0-1"
+  },
+  "steam": {
+   "desc": "Valve's digital software delivery system",
+   "url": "https://steampowered.com/",
+   "version": "1.0.0.87-3"
+  },
+  "syncthing": {
+   "desc": "Open Source Continuous Replication / Cluster Synchronization Thing",
+   "url": "https://syncthing.net/",
+   "version": "2.1.7-1"
+  },
+  "telegram-desktop": {
+   "desc": "Official Telegram Desktop client",
+   "url": "https://desktop.telegram.org/",
+   "version": "7.4.7-1"
+  },
+  "thunderbird": {
+   "desc": "Standalone mail and news reader from mozilla.org",
+   "url": "https://www.thunderbird.net/",
+   "version": "161.0-1"
+  },
+  "tmux": {
+   "desc": "Terminal multiplexer",
+   "url": "https://github.com/tmux/tmux/wiki",
+   "version": "3.8-1"
+  },
+  "transmission-gtk": {
+   "desc": "Fast, easy, and free BitTorrent client (GTK+ GUI)",
+   "url": "http://www.transmissionbt.com/",
+   "version": "4.1.4-2"
+  },
+  "vim": {
+   "desc": "Vi Improved, a highly configurable, improved version of the vi text editor",
+   "url": "https://www.vim.org",
+   "version": "9.2.1178-1"
+  },
+  "virtualbox": {
+   "desc": "Powerful x86 virtualization for enterprise as well as home use",
+   "url": "https://virtualbox.org/",
+   "version": "7.2.22-2"
+  },
+  "vlc": {
+   "desc": "Free and open source cross-platform multimedia player and framework",
+   "url": "https://www.videolan.org/vlc/",
+   "version": "3.0.24-4"
+  },
+  "wget": {
+   "desc": "Network utility to retrieve files from the web",
+   "url": "https://www.gnu.org/software/wget/wget.html",
+   "version": "1.25.0-6"
+  },
+  "wireshark-qt": {
+   "desc": "Network traffic and protocol analyzer/sniffer - Qt GUI",
+   "url": "https://www.wireshark.org/",
+   "version": "4.7.4-2"
+  },
+  "yq": {
+   "desc": "Command-line YAML, XML, TOML processor - jq wrapper for YAML/XML/TOML documents",
+   "url": "https://github.com/kislyuk/yq",
+   "version": "4.4.5-1"
+  },
+  "zsh": {
+   "desc": "A very advanced and programmable command interpreter (shell) for UNIX",
+   "url": "https://www.zsh.org/",
+   "version": "5.9.2-1"
+  }
+ },
+ "scoop": {
+  "7zip": {
+   "bucket": "main",
+   "desc": "A multi-format file archiver with high compression ratios.",
+   "url": "https://www.7-zip.org",
+   "version": "26.06"
+  },
+  "alacritty": {
+   "bucket": "extras",
+   "desc": "GPU-accelerated terminal emulator",
+   "url": "https://github.com/alacritty/alacritty",
+   "version": "0.17.0"
+  },
+  "audacity": {
+   "bucket": "extras",
+   "desc": "An easy-to-use, multi-track audio editor and recorder",
+   "url": "https://www.audacityteam.org",
+   "version": "4.0.2"
+  },
+  "bat": {
+   "bucket": "main",
+   "desc": "A cat(1) clone with syntax highlighting and Git integration",
+   "url": "https://github.com/sharkdp/bat",
+   "version": "0.27.0"
+  },
+  "bitwarden": {
+   "bucket": "extras",
+   "desc": "Password management solutions for individuals, teams, and business organizations",
+   "url": "https://bitwarden.com",
+   "version": "2026.11.0"
+  },
+  "blender": {
+   "bucket": "extras",
+   "desc": "3D creation suite",
+   "url": "https://www.blender.org",
+   "version": "5.3.0"
+  },
+  "brave": {
+   "bucket": "extras",
+   "desc": "Secure, Fast & Private Web Browser with Adblocker",
+   "url": "https://brave.com",
+   "version": "1.100.59"
+  },
+  "chromium": {
+   "bucket": "extras",
+   "desc": "Browser aiming for safer, faster, and more stable way for all users to experience the web.",
+   "url": "https://www.chromium.org",
+   "version": "158.0.8127.89-r1727472"
+  },
+  "cmake": {
+   "bucket": "main",
+   "desc": "Family of tools designed to build, test and package software",
+   "url": "https://cmake.org",
+   "version": "4.5.1"
+  },
+  "curl": {
+   "bucket": "main",
+   "desc": "Command line tool and library for transferring data with URLs",
+   "url": "https://curl.se/",
+   "version": "8.23.0_10"
+  },
+  "dbeaver": {
+   "bucket": "extras",
+   "desc": "Database tool for developers, SQL programmers, database administrators and analysts",
+   "url": "https://dbeaver.io",
+   "version": "26.3.0"
+  },
+  "delta": {
+   "bucket": "main",
+   "desc": "A syntax-highlighter for git and diff output",
+   "url": "https://dandavison.github.io/delta/",
+   "version": "0.23.0"
+  },
+  "discord": {
+   "bucket": "extras",
+   "desc": "Free Voice and Text Chat",
+   "url": "https://discord.com",
+   "version": "1.0.9259-28"
+  },
+  "emacs": {
+   "bucket": "extras",
+   "desc": "An extensible, customizable, free/libre text editor.",
+   "url": "https://www.gnu.org/software/emacs/",
+   "version": "31.1"
+  },
+  "eza": {
+   "bucket": "main",
+   "desc": "A modern, maintained replacement for ls, built on exa.",
+   "url": "https://eza.rocks",
+   "version": "0.23.5"
+  },
+  "fd": {
+   "bucket": "main",
+   "desc": "A simple, fast and user-friendly alternative to 'find'.",
+   "url": "https://github.com/sharkdp/fd",
+   "version": "10.5.2"
+  },
+  "ffmpeg": {
+   "bucket": "main",
+   "desc": "A complete, cross-platform solution to record, convert and stream audio and video.",
+   "url": "https://ffmpeg.org",
+   "version": "9.1"
+  },
+  "firefox": {
+   "bucket": "extras",
+   "desc": "Popular open source web browser.",
+   "url": "https://www.firefox.com/",
+   "version": "161.0"
+  },
+  "fzf": {
+   "bucket": "main",
+   "desc": "A general-purpose command-line fuzzy finder",
+   "url": "https://junegunn.github.io/fzf/",
+   "version": "0.75.0"
+  },
+  "gh": {
+   "bucket": "main",
+   "desc": "Official GitHub CLI",
+   "url": "https://cli.github.com",
+   "version": "2.106.0"
+  },
+  "gimp": {
+   "bucket": "extras",
+   "desc": "GNU Image Manipulation Program",
+   "url": "https://www.gimp.org",
+   "version": "3.2.8"
+  },
+  "git": {
+   "bucket": "main",
+   "desc": "A free and open source distributed version control system.",
+   "url": "https://gitforwindows.org",
+   "version": "2.56.1.2"
+  },
+  "go": {
+   "bucket": "main",
+   "desc": "An open source programming language that makes it easy to build simple, reliable, and efficient software.",
+   "url": "https://go.dev",
+   "version": "1.27.4"
+  },
+  "godot": {
+   "bucket": "extras",
+   "desc": "A feature-packed, cross-platform game engine to create 2D and 3D games from a unified interface.",
+   "url": "https://godotengine.org/",
+   "version": "4.7.2"
+  },
+  "googlechrome": {
+   "bucket": "extras",
+   "desc": "Fast, secure, and free web browser, built for the modern web.",
+   "url": "https://www.google.com/chrome/",
+   "version": "158.0.8127.89"
+  },
+  "handbrake": {
+   "bucket": "extras",
+   "desc": "A tool for converting video from nearly any format to a selection of modern, widely supported codecs.",
+   "url": "https://handbrake.fr",
+   "version": "1.11.2"
+  },
+  "imagemagick": {
+   "bucket": "main",
+   "desc": "Create, edit, compose, and convert 200+ bitmap image formats.",
+   "url": "https://imagemagick.org/",
+   "version": "7.1.2-36"
+  },
+  "inkscape": {
+   "bucket": "extras",
+   "desc": "Professional vector graphics editor",
+   "url": "https://inkscape.org",
+   "version": "1.4.4"
+  },
+  "jq": {
+   "bucket": "main",
+   "desc": "Lightweight and flexible command-line JSON processor",
+   "url": "https://jqlang.github.io/jq/",
+   "version": "1.8.2"
+  },
+  "kdenlive": {
+   "bucket": "extras",
+   "desc": "Video editing software based on the MLT Framework, KDE and Qt",
+   "url": "https://kdenlive.org",
+   "version": "26.08.3"
+  },
+  "keepassxc": {
+   "bucket": "extras",
+   "desc": "Community fork of KeePass",
+   "url": "https://keepassxc.org",
+   "version": "2.8.0"
+  },
+  "krita": {
+   "bucket": "extras",
+   "desc": "A free digital painting application",
+   "url": "https://krita.org/",
+   "version": "5.3.5"
+  },
+  "lazygit": {
+   "bucket": "extras",
+   "desc": "A simple terminal UI for git commands",
+   "url": "https://github.com/jesseduffield/lazygit",
+   "version": "0.66.3"
+  },
+  "libreoffice": {
+   "bucket": "extras",
+   "desc": "Powerful and free office suite, a successor to OpenOffice(.org).",
+   "url": "https://libreoffice.org/",
+   "version": "26.8.3"
+  },
+  "mpv": {
+   "bucket": "extras",
+   "desc": "A free, open source, and cross-platform media player",
+   "url": "https://mpv.io",
+   "version": "0.42.0"
+  },
+  "neovim": {
+   "bucket": "main",
+   "desc": "Vim-fork focused on extensibility and usability",
+   "url": "https://neovim.io/",
+   "version": "0.12.7"
+  },
+  "nodejs": {
+   "bucket": "main",
+   "desc": "An asynchronous event driven JavaScript runtime designed to build scalable network applications.",
+   "url": "https://nodejs.org",
+   "version": "26.14.0"
+  },
+  "obs-studio": {
+   "bucket": "extras",
+   "desc": "Video recording and live streaming software",
+   "url": "https://obsproject.com",
+   "version": "33.0.3"
+  },
+  "obsidian": {
+   "bucket": "extras",
+   "desc": "Powerful knowledge base that works on top of a local folder of plain text Markdown files.",
+   "url": "https://obsidian.md",
+   "version": "1.15.1"
+  },
+  "postman": {
+   "bucket": "extras",
+   "desc": "Complete API development environment.",
+   "url": "https://www.getpostman.com/",
+   "version": "12.39.2"
+  },
+  "qbittorrent": {
+   "bucket": "extras",
+   "desc": "Free and reliable P2P Bittorent client.",
+   "url": "https://www.qbittorrent.org",
+   "version": "5.3.1"
+  },
+  "ripgrep": {
+   "bucket": "main",
+   "desc": "Recursively searches directories for a regex pattern.",
+   "url": "https://github.com/BurntSushi/ripgrep",
+   "version": "16.0.0"
+  },
+  "rustup": {
+   "bucket": "main",
+   "desc": "Manage multiple rust installations with ease",
+   "url": "https://rustup.rs",
+   "version": "1.29.3"
+  },
+  "signal": {
+   "bucket": "extras",
+   "desc": "A cross-platform encrypted messaging service.",
+   "url": "https://signal.org",
+   "version": "8.36.0"
+  },
+  "slack": {
+   "bucket": "extras",
+   "desc": "Collaboration software",
+   "url": "https://slack.com",
+   "version": "4.53.287"
+  },
+  "spotify": {
+   "bucket": "extras",
+   "desc": "A digital music service that gives you access to millions of songs.",
+   "url": "https://www.spotify.com/",
+   "version": "1.3.11.2657.gab535a3f4acc"
+  },
+  "starship": {
+   "bucket": "main",
+   "desc": "The minimal, blazing fast, and extremely customizable prompt for any shell!",
+   "url": "https://starship.rs",
+   "version": "1.27.0"
+  },
+  "steam": {
+   "bucket": "versions",
+   "desc": "The ultimate entertainment platform.",
+   "url": "https://store.steampowered.com/",
+   "version": "nightly"
+  },
+  "sublime-text": {
+   "bucket": "extras",
+   "desc": "A sophisticated text editor for code, markup and prose",
+   "url": "https://www.sublimetext.com",
+   "version": "4-4215"
+  },
+  "syncthing": {
+   "bucket": "main",
+   "desc": "Open Source Continuous File Synchronization.",
+   "url": "https://syncthing.net/",
+   "version": "2.1.7"
+  },
+  "telegram": {
+   "bucket": "extras",
+   "desc": "A messaging app with a focus on speed and security",
+   "url": "https://telegram.org",
+   "version": "7.4.7"
+  },
+  "thunderbird": {
+   "bucket": "extras",
+   "desc": "A free email application that\u2019s easy to set up and customize.",
+   "url": "https://www.thunderbird.net",
+   "version": "161.0"
+  },
+  "transmission": {
+   "bucket": "extras",
+   "desc": "A fast, easy, and free BitTorrent client.",
+   "url": "https://transmissionbt.com/",
+   "version": "4.1.4"
+  },
+  "vim": {
+   "bucket": "main",
+   "desc": "A highly configurable text editor",
+   "url": "https://www.vim.org",
+   "version": "9.2.1434"
+  },
+  "virtualbox": null,
+  "vlc": {
+   "bucket": "extras",
+   "desc": "A free and open source cross-platform multimedia player and framework that plays most multimedia files as well as DVDs, Audio CDs, VCDs, and various streaming protocols.",
+   "url": "https://www.videolan.org/",
+   "version": "3.0.24"
+  },
+  "vscode": {
+   "bucket": "extras",
+   "desc": "Lightweight but powerful source code editor",
+   "url": "https://code.visualstudio.com/",
+   "version": "1.148.0"
+  },
+  "vscodium": {
+   "bucket": "extras",
+   "desc": "A community-driven, freely-licensed binary distribution of Microsoft's editor VS Code.",
+   "url": "https://vscodium.com/",
+   "version": "1.143.17232"
+  },
+  "wget": {
+   "bucket": "main",
+   "desc": "A command-line utility for retrieving files using HTTP, HTTPS, FTP, and FTPS protocols.",
+   "url": "https://eternallybored.org/misc/wget/",
+   "version": "1.25.0"
+  },
+  "wireshark": {
+   "bucket": "extras",
+   "desc": "A network protocol analyzer that lets you see what's happening on your network at a microscopic level.",
+   "url": "https://www.wireshark.org/",
+   "version": "4.6.10"
+  },
+  "yq": {
+   "bucket": "main",
+   "desc": "A portable command-line YAML processor",
+   "url": "https://mikefarah.gitbook.io/yq/",
+   "version": "4.54.3"
+  },
+  "zoom": {
+   "bucket": "extras",
+   "desc": "Video and audio conferencing, chat, and webinars",
+   "url": "https://zoom.us",
+   "version": "7.2.5.51704"
+  }
+ },
+ "winget": {
+  "7zip.7zip": {
+   "desc": "A file archiver with a high compression ratio.\r",
+   "id": "7zip.7zip",
+   "manifest": true,
+   "url": "https://7-zip.org/download.html",
+   "version": "26.06"
+  },
+  "Alacritty.Alacritty": {
+   "desc": "Alacritty is a free and open-source GPU accelerated terminal emulator\r",
+   "id": "Alacritty.Alacritty",
+   "manifest": true,
+   "url": "https://github.com/alacritty/alacritty",
+   "version": "0.17.0"
+  },
+  "Audacity.Audacity": {
+   "desc": "\"The world\\u2019s most popular free software for recording and editing\r",
+   "id": "Audacity.Audacity",
+   "manifest": true,
+   "url": "https://www.audacityteam.org/",
+   "version": "4.0.2.263060742"
+  },
+  "Bitwarden.Bitwarden": {
+   "desc": "A secure and free password manager for all of your devices.\r",
+   "id": "Bitwarden.Bitwarden",
+   "manifest": true,
+   "url": "https://bitwarden.com/",
+   "version": "2026.11.0"
+  },
+  "BlenderFoundation.Blender": {
+   "desc": "Free and Open 3D Creation Software\r",
+   "id": "BlenderFoundation.Blender",
+   "manifest": true,
+   "url": "",
+   "version": "5.3.0"
+  },
+  "Brave.Brave": {
+   "desc": "Secure, Fast & Private Web Browser with Adblocker\r",
+   "id": "Brave.Brave",
+   "manifest": true,
+   "url": "https://brave.com/download",
+   "version": "158.1.100.58"
+  },
+  "BurntSushi.ripgrep.MSVC": {
+   "desc": "'ripgrep recursively searches directories for a regex pattern while\r",
+   "id": "BurntSushi.ripgrep.MSVC",
+   "manifest": true,
+   "url": "https://github.com/BurntSushi/ripgrep",
+   "version": "16.0.0"
+  },
+  "DBeaver.DBeaver.Community": {
+   "desc": "Free Universal Database Tool\r",
+   "id": "DBeaver.DBeaver.Community",
+   "manifest": true,
+   "url": "https://dbeaver.io/download/",
+   "version": "26.3.0"
+  },
+  "Discord.Discord": {
+   "desc": "Your Place to Talk and Hang Out\r",
+   "id": "Discord.Discord",
+   "manifest": true,
+   "url": "https://discord.com/download",
+   "version": "1.0.9271"
+  },
+  "Element.Element": {
+   "desc": "Secure collaboration and messaging\r",
+   "id": "Element.Element",
+   "manifest": true,
+   "url": "https://element.io/download",
+   "version": "1.12.36"
+  },
+  "Fishshell.Fish": null,
+  "GIMP.GIMP.3": {
+   "desc": "GIMP is an acronym for GNU Image Manipulation Program. It is a freely\r",
+   "id": "GIMP.GIMP.3",
+   "manifest": true,
+   "url": "https://www.gimp.org/downloads/",
+   "version": "3.2.8.0"
+  },
+  "GNU.Emacs": {
+   "desc": "An extensible, customizable, free/libre text editor - and more.\r",
+   "id": "GNU.Emacs",
+   "manifest": true,
+   "url": "https://www.gnu.org/software/emacs/",
+   "version": "31.1"
+  },
+  "Git.Git": {
+   "desc": "A free and open source distributed version control system\r",
+   "id": "Git.Git",
+   "manifest": true,
+   "url": "https://gitforwindows.org/",
+   "version": "2.56.1"
+  },
+  "GitHub.cli": {
+   "desc": "Take GitHub to the command line\r",
+   "id": "GitHub.cli",
+   "manifest": true,
+   "url": "https://cli.github.com/",
+   "version": "2.106.0"
+  },
+  "GoLang.Go": {
+   "desc": "An open source programming language that makes it simple to build\r",
+   "id": "GoLang.Go",
+   "manifest": true,
+   "url": "https://go.dev/dl/",
+   "version": "1.27.4"
+  },
+  "GodotEngine.GodotEngine": {
+   "desc": "Multi-platform 2D and 3D game engine\r",
+   "id": "GodotEngine.GodotEngine",
+   "manifest": true,
+   "url": "https://godotengine.org/download/windows",
+   "version": "4.7.2"
+  },
+  "Google.Chrome": {
+   "desc": "The Fast & Secure Web Browser Built to be Yours\r",
+   "id": "Google.Chrome",
+   "manifest": true,
+   "url": "https://www.google.com/chrome/",
+   "version": "158.0.8127.89"
+  },
+  "Gyan.FFmpeg": {
+   "desc": "A complete, cross-platform solution to record, convert and stream\r",
+   "id": "Gyan.FFmpeg",
+   "manifest": true,
+   "url": "https://www.gyan.dev/ffmpeg/builds/",
+   "version": "9.1"
+  },
+  "HandBrake.HandBrake": {
+   "desc": "HandBrake is a open-source tool, built by volunteers, for converting\r",
+   "id": "HandBrake.HandBrake",
+   "manifest": true,
+   "url": "https://handbrake.fr/",
+   "version": "1.11.2"
+  },
+  "ImageMagick.ImageMagick": {
+   "desc": "A free, open-source software suite for editing and manipulating\r",
+   "id": "ImageMagick.ImageMagick",
+   "manifest": true,
+   "url": "https://imagemagick.org/",
+   "version": "7.1.2.36"
+  },
+  "Inkscape.Inkscape": {
+   "desc": "A professional vector graphics software which runs on Linux, macOS\r",
+   "id": "Inkscape.Inkscape",
+   "manifest": true,
+   "url": "https://inkscape.org/release/",
+   "version": "1.4.4"
+  },
+  "JesseDuffield.lazygit": {
+   "desc": "Simple terminal UI for git commands.\r",
+   "id": "JesseDuffield.lazygit",
+   "manifest": true,
+   "url": "https://github.com/jesseduffield/lazygit",
+   "version": "0.66.3"
+  },
+  "KDE.Kdenlive": {
+   "desc": "Free and Open Source Video Editor\r",
+   "id": "KDE.Kdenlive",
+   "manifest": true,
+   "url": "https://kdenlive.org/",
+   "version": "26.08.3"
+  },
+  "KDE.Krita": {
+   "desc": "Krita is a professional FREE and open source painting program. It\r",
+   "id": "KDE.Krita",
+   "manifest": true,
+   "url": "https://krita.org/",
+   "version": "5.3.5.0"
+  },
+  "KeePassXCTeam.KeePassXC": {
+   "desc": "\"KeePassXC is a cross-platform community-driven port of the Windows\r",
+   "id": "KeePassXCTeam.KeePassXC",
+   "manifest": true,
+   "url": "https://keepassxc.org/",
+   "version": "2.8.0"
+  },
+  "Kitware.CMake": {
+   "desc": "CMake is a cross-platform, open-source build system generator.\r",
+   "id": "Kitware.CMake",
+   "manifest": true,
+   "url": "https://cmake.org/",
+   "version": "4.4.4"
+  },
+  "Microsoft.VisualStudioCode": {
+   "desc": "Microsoft Visual Studio Code is a code editor redefined and optimized\r",
+   "id": "Microsoft.VisualStudioCode",
+   "manifest": true,
+   "url": "https://code.visualstudio.com/",
+   "version": "1.148.0"
+  },
+  "MikeFarah.yq": {
+   "desc": "yq is a portable command-line YAML, JSON, XML, CSV and properties\r",
+   "id": "MikeFarah.yq",
+   "manifest": true,
+   "url": "https://mikefarah.gitbook.io/yq",
+   "version": "4.54.3"
+  },
+  "Mozilla.Firefox": {
+   "desc": "Mozilla Firefox is free and open source software, built by a community\r",
+   "id": "Mozilla.Firefox",
+   "manifest": true,
+   "url": "https://www.mozilla.org/firefox/",
+   "version": "160.0.1"
+  },
+  "Mozilla.Thunderbird": {
+   "desc": "Thunderbird is a free email application that is easy to set up and\r",
+   "id": "Mozilla.Thunderbird",
+   "manifest": true,
+   "url": "https://www.thunderbird.net/",
+   "version": "161.0"
+  },
+  "Neovim.Neovim": {
+   "desc": "Vim-fork focused on extensibility and usability\r",
+   "id": "Neovim.Neovim",
+   "manifest": true,
+   "url": "https://neovim.io/",
+   "version": "0.12.6"
+  },
+  "OBSProject.OBSStudio": {
+   "desc": "Free and open source software for video recording and live streaming.\r",
+   "id": "OBSProject.OBSStudio",
+   "manifest": true,
+   "url": "https://obsproject.com/",
+   "version": "33.0.3"
+  },
+  "Obsidian.Obsidian": {
+   "desc": "Obsidian is the private and flexible writing app that adapts to\r",
+   "id": "Obsidian.Obsidian",
+   "manifest": true,
+   "url": "https://obsidian.md/",
+   "version": "1.15.1"
+  },
+  "OpenJS.NodeJS": {
+   "desc": "Run JavaScript Everywhere\r",
+   "id": "OpenJS.NodeJS",
+   "manifest": true,
+   "url": "https://nodejs.org/",
+   "version": "26.12.1"
+  },
+  "OpenWhisperSystems.Signal": {
+   "desc": "Signal is an encrypted communications application.\r",
+   "id": "OpenWhisperSystems.Signal",
+   "manifest": true,
+   "url": "https://www.signal.org/",
+   "version": "8.36.0"
+  },
+  "Oracle.VirtualBox": {
+   "desc": "VirtualBox is a general-purpose full virtualization software for\r",
+   "id": "Oracle.VirtualBox",
+   "manifest": true,
+   "url": "https://www.virtualbox.org/",
+   "version": "7.2.22"
+  },
+  "Postman.Postman": {
+   "desc": "The Collaboration Platform for API Development\r",
+   "id": "Postman.Postman",
+   "manifest": true,
+   "url": "https://www.postman.com/downloads/",
+   "version": "12.39.2"
+  },
+  "Rustlang.Rustup": {
+   "desc": "The Rust toolchain installer\r",
+   "id": "Rustlang.Rustup",
+   "manifest": true,
+   "url": "https://rust-lang.github.io/rustup/",
+   "version": "1.29.3"
+  },
+  "SlackTechnologies.Slack": {
+   "desc": "Slack brings the team together, wherever you are.\r",
+   "id": "SlackTechnologies.Slack",
+   "manifest": true,
+   "url": "https://slack.com/",
+   "version": "4.53.292"
+  },
+  "Spotify.Spotify": {
+   "desc": "\"All the music you\\u2019ll ever need.\"\r",
+   "id": "Spotify.Spotify",
+   "manifest": true,
+   "url": "https://www.spotify.com/download/windows/",
+   "version": "1.3.11.2657.gab535a3f4acc"
+  },
+  "Starship.Starship": {
+   "desc": "The minimal, blazing-fast, and infinitely customizable prompt for\r",
+   "id": "Starship.Starship",
+   "manifest": true,
+   "url": "https://starship.rs/",
+   "version": "1.27.0"
+  },
+  "SublimeHQ.SublimeText.4": {
+   "desc": "Sublime is a sophisticated cross-platform text editor for code,\r",
+   "id": "SublimeHQ.SublimeText.4",
+   "manifest": true,
+   "url": "https://www.sublimetext.com/",
+   "version": "4.0.0.421500"
+  },
+  "Syncthing.Syncthing": {
+   "desc": "Open Source Continuous File Synchronization\r",
+   "id": "Syncthing.Syncthing",
+   "manifest": true,
+   "url": "https://github.com/syncthing/syncthing",
+   "version": "2.1.7"
+  },
+  "Telegram.TelegramDesktop": {
+   "desc": "A cloud-based mobile and desktop messaging app with a focus on security\r",
+   "id": "Telegram.TelegramDesktop",
+   "manifest": true,
+   "url": "https://desktop.telegram.org/",
+   "version": "7.4.7"
+  },
+  "TheDocumentFoundation.LibreOffice": {
+   "desc": "LibreOffice is a free and powerful office suite, and a successor\r",
+   "id": "TheDocumentFoundation.LibreOffice",
+   "manifest": true,
+   "url": "https://www.libreoffice.org/",
+   "version": "26.8.3.1"
+  },
+  "Transmission.Transmission": {
+   "desc": "Transmission is a cross-platform BitTorrent client\r",
+   "id": "Transmission.Transmission",
+   "manifest": true,
+   "url": "https://transmissionbt.com/",
+   "version": "4.1.4"
+  },
+  "VSCodium.VSCodium": {
+   "desc": "VSCodium is a community-driven, freely-licensed and telemetry-free\r",
+   "id": "VSCodium.VSCodium",
+   "manifest": true,
+   "url": "https://vscodium.com/",
+   "version": "1.143.17232"
+  },
+  "Valve.Steam": {
+   "desc": "Steam is the ultimate destination for playing, discussing, and creating\r",
+   "id": "Valve.Steam",
+   "manifest": true,
+   "url": "https://store.steampowered.com/about/",
+   "version": "2.10.91.91"
+  },
+  "VideoLAN.VLC": {
+   "desc": "VLC is a free and open source cross-platform multimedia player and\r",
+   "id": "VideoLAN.VLC",
+   "manifest": true,
+   "url": "https://www.videolan.org/vlc/",
+   "version": "3.0.24"
+  },
+  "WiresharkFoundation.Wireshark": {
+   "desc": "The world's most popular network protocol analyzer.\r",
+   "id": "WiresharkFoundation.Wireshark",
+   "manifest": true,
+   "url": "https://www.wireshark.org/",
+   "version": "4.6.10"
+  },
+  "Zoom.Zoom": {
+   "desc": "Team Chat, Phone, Video & More\r",
+   "id": "Zoom.Zoom",
+   "manifest": true,
+   "url": "https://zoom.us/",
+   "version": "7.2.51704"
+  },
+  "aristocratos.btop4win": {
+   "desc": "Resource monitor that shows usage and stats for processor, memory,\r",
+   "id": "aristocratos.btop4win",
+   "manifest": true,
+   "url": "https://github.com/aristocratos/btop4win",
+   "version": "1.0.5"
+  },
+  "cURL.cURL": {
+   "desc": "Command line tool and library for transferring data with URLs\r",
+   "id": "cURL.cURL",
+   "manifest": true,
+   "url": "https://curl.se/",
+   "version": "8.23.0.10"
+  },
+  "dandavison.delta": {
+   "desc": "A syntax-highlighting pager for git, diff, and grep output\r",
+   "id": "dandavison.delta",
+   "manifest": true,
+   "url": "https://github.com/dandavison/delta",
+   "version": "0.23.0"
+  },
+  "eza-community.eza": {
+   "desc": "A modern, maintained replacement for ls, built on exa.\r",
+   "id": "eza-community.eza",
+   "manifest": true,
+   "url": "https://github.com/eza-community/eza",
+   "version": "0.23.5"
+  },
+  "jqlang.jq": {
+   "desc": "jq is a lightweight and flexible command-line JSON processor.\r",
+   "id": "jqlang.jq",
+   "manifest": true,
+   "url": "https://github.com/jqlang/jq",
+   "version": "1.8.2"
+  },
+  "junegunn.fzf": {
+   "desc": "A general-purpose command-line fuzzy finder\r",
+   "id": "junegunn.fzf",
+   "manifest": true,
+   "url": "https://github.com/junegunn/fzf",
+   "version": "0.75.0"
+  },
+  "qBittorrent.qBittorrent": {
+   "desc": "Free and reliable P2P Bittorent client.\r",
+   "id": "qBittorrent.qBittorrent",
+   "manifest": true,
+   "url": "https://www.qbittorrent.org/",
+   "version": "5.3.1"
+  },
+  "sharkdp.bat": {
+   "desc": "A cat(1) clone with syntax highlighting and Git integration.\r",
+   "id": "sharkdp.bat",
+   "manifest": true,
+   "url": "https://github.com/sharkdp/bat",
+   "version": "0.26.1"
+  },
+  "sharkdp.fd": {
+   "desc": "A simple, fast and user-friendly alternative to 'find'\r",
+   "id": "sharkdp.fd",
+   "manifest": true,
+   "url": "https://github.com/sharkdp/fd",
+   "version": "10.5.0"
+  },
+  "vim.vim": {
+   "desc": "'Vim is a highly configurable text editor built to make creating\r",
+   "id": "vim.vim",
+   "manifest": true,
+   "url": "https://www.vim.org/",
+   "version": "9.2.1310"
+  }
+ }
+}

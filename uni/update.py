@@ -10,7 +10,8 @@ import shutil
 
 from .backends import NIX_FLAGS, WINGET_NOTHING_TO_DO, Backend, Step
 
-ORDER = ("pacman", "apt", "dnf", "zypper", "aur", "winget", "msstore", "choco", "scoop", "flatpak", "snap", "nix")
+ORDER = ("pacman", "apt", "dnf", "zypper", "aur", "winget", "msstore", "choco", "scoop", "flatpak", "snap", "nix",
+         "brew")
 WINGET_AGREE = ["--accept-package-agreements", "--accept-source-agreements"]
 
 
@@ -49,6 +50,8 @@ def sections(available: dict[str, Backend], yes: bool = False, only: list[str] |
             steps = [Step(["choco", "upgrade", "all", *y("-y")], interactive=not yes)]
         elif sid == "scoop":
             steps = [Step(["scoop", "update"]), Step(["scoop", "update", "*"])]
+        elif sid == "brew":
+            steps = [Step(["brew", "update"]), Step(["brew", "upgrade"])]
         else:
             steps = [Step(["nix", *NIX_FLAGS, "profile", "upgrade", "--all"])]
         found.append((sid, steps))

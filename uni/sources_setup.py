@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from . import backends, bootstrap
 from .backends import Step
 
-TOGGLES_LINUX = ("flatpak", "snap", "aur", "nix", "appimage")
+TOGGLES_LINUX = ("flatpak", "snap", "aur", "nix", "appimage", "brew")
 TOGGLES_WINDOWS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap")
 
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
@@ -153,5 +153,9 @@ def recipe(source: str, which=shutil.which) -> Setup:
         script = f"curl -fsSL {NIX_INSTALLER} | sh -s -- --daemon"
         return Setup(source, [Step(["sh", "-c", script], interactive=True)],
                      [f"Runs the official Nix installer from {NIX_INSTALLER}."])
+
+    if source == "brew":
+        return Setup(source, notes=["Install Homebrew with the steps on https://brew.sh, then enable it again."],
+                     manual=True)
 
     return Setup(source, notes=[f"nothing to install for {source}"], manual=True)
