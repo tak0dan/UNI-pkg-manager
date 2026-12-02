@@ -149,9 +149,9 @@ class HomonymTests(unittest.TestCase):
         self.assertEqual(chosen(plan), [("flatpak", "com.visualstudio.code")])
 
     def test_a_listed_collision_is_never_crossed(self):
-        # In Debian, 'zoom' is a Z-machine interpreter, not the meeting client.
-        ctx = world("pacman", ["flatpak"], {"flatpak": ["us.zoom.Zoom"]})
-        _, draft, plan = run(ctx, "apt install zoom")
+        # In Debian trixie, `slack` is a configuration management tool, not the chat client.
+        ctx = world("pacman", ["flatpak"], {"flatpak": ["com.slack.Slack"]})
+        _, draft, plan = run(ctx, "apt install slack")
         self.assertIsNone(plan)
         self.assertEqual(draft.resolutions[0].identity.how, "collision")
 

@@ -1,0 +1,273 @@
+@@ 7zip
+Name           : 7zip
+Version        : 26.04-1.1
+Upstream URL   : https://www.7-zip.org/
+Summary        : Command-line file archiver with high compression ratio
+@@ ImageMagick
+Name           : ImageMagick
+Version        : 7.1.2.35-2.2
+Upstream URL   : https://imagemagick.org/
+Summary        : Viewer and Converter for Images
+@@ MozillaFirefox
+Name           : MozillaFirefox
+Version        : 161.0-1.1
+Upstream URL   : http://www.mozilla.org/
+Summary        : Mozilla Firefox Web Browser
+@@ MozillaThunderbird
+Name           : MozillaThunderbird
+Version        : 153.8.0-1.1
+Upstream URL   : https://www.thunderbird.net/
+Summary        : An integrated email, news feeds, chat, and newsgroups client
+@@ alacritty
+Name           : alacritty
+Version        : 0.17.0-1.5
+Upstream URL   : https://github.com/alacritty/alacritty
+Summary        : A GPU-accelerated terminal emulator
+@@ audacity
+Name           : audacity
+Version        : 4.0.1-1.2
+Upstream URL   : https://audacityteam.org/
+Summary        : A Multi Track Digital Audio Editor
+@@ bat
+Name           : bat
+Version        : 0.27.0-1.1
+Upstream URL   : https://github.com/sharkdp/bat
+Summary        : A cat(1) clone with syntax highlighting and Git integration
+@@ blender
+Name           : blender
+Version        : 5.3.0-1.1
+Upstream URL   : https://www.blender.org/
+Summary        : Package to pull in the latest blender for you
+@@ btop
+Name           : btop
+Version        : 1.4.7+git20260501.6e39144-1.2
+Upstream URL   : https://github.com/aristocratos/btop
+Summary        : Usage and stats for processor, memory, disks, network and processes
+@@ chromium
+Name           : chromium
+Version        : 158.0.8127.88-1.1
+Upstream URL   : https://www.chromium.org/
+Summary        : Google's open source browser project
+@@ cmake
+Name           : cmake
+Version        : 4.5.1-1.1
+Upstream URL   : https://www.cmake.org/
+Summary        : Cross-platform make system
+@@ curl
+Name           : curl
+Version        : 8.23.0-3.1
+Upstream URL   : https://curl.se
+Summary        : A Tool for Transferring Data from URLs
+@@ discord
+Name           : discord
+Version        : 1.0.168-1.2
+Upstream URL   : https://discordapp.com/
+Summary        : Voice and Text Chat for Gamers
+@@ element-desktop
+@@ emacs
+Name           : emacs
+Version        : 31.1-8.1
+Upstream URL   : http://www.gnu.org/software/emacs/
+Summary        : GNU Emacs Base Package
+@@ eza
+Name           : eza
+Version        : 0.23.5-1.3
+Upstream URL   : https://github.com/eza-community/eza
+Summary        : Replacement for ls written in Rust
+@@ fd
+Name           : fd
+Version        : 10.5.0-1.1
+Upstream URL   : https://github.com/sharkdp/fd
+Summary        : An alternative to the "find" utility
+@@ ffmpeg
+Name           : ffmpeg
+Version        : 9.1-1.1
+Upstream URL   : https://ffmpeg.org/
+Summary        : Command-line utilities for working with various multimedia formats
+@@ filezilla
+Name           : filezilla
+Version        : 3.72.1-1.1
+Upstream URL   : https://filezilla-project.org/
+Summary        : A GUI FTP and SFTP Client
+@@ fish
+Name           : fish
+Version        : 4.8.1-2.1
+Upstream URL   : https://fishshell.com/
+Summary        : The "friendly interactive shell"
+@@ fzf
+Name           : fzf
+Version        : 0.75.0-1.1
+Upstream URL   : https://github.com/junegunn/fzf
+Summary        : A command-line fuzzy finder
+@@ gh
+Name           : gh
+Version        : 2.105.0-1.1
+Upstream URL   : https://cli.github.com/
+Summary        : The official CLI for GitHub
+@@ gimp
+Name           : gimp
+Version        : 3.2.8-1.1
+Upstream URL   : https://www.gimp.org/
+Summary        : The GNU Image Manipulation Program
+@@ git
+Name           : git
+Version        : 2.56.1-1.1
+Upstream URL   : https://git-scm.com/
+Summary        : Fast, scalable, distributed revision control system
+@@ git-delta
+Name           : git-delta
+Version        : 0.23.0-1.1
+Upstream URL   : https://github.com/dandavison/delta
+Summary        : A syntax-highlighter for git and diff output
+@@ go
+Name           : go
+Version        : 1.27-1.1
+Upstream URL   : http://golang.org
+Summary        : A compiled, garbage-collected, concurrent programming language
+@@ godot
+Name           : godot
+Version        : 4.7.2-1.1
+Upstream URL   : https://godotengine.org/
+Summary        : Cross-Platform Game Engine with an Integrated Editor
+@@ handbrake-gtk
+@@ htop
+Name           : htop
+Version        : 3.5.3-1.1
+Upstream URL   : https://htop.dev
+Summary        : An Interactive text-mode Process Viewer for Linux
+@@ inkscape
+Name           : inkscape
+Version        : 1.4.4+git2.3454cb1dab-1.6
+Upstream URL   : https://inkscape.org/
+Summary        : Vector Illustration Program
+@@ jq
+Name           : jq
+Version        : 1.8.2-3.1
+Upstream URL   : https://github.com/jqlang
+Summary        : A lightweight and flexible command-line JSON processor
+@@ kdenlive
+Name           : kdenlive
+Version        : 26.08.3-2.2
+Upstream URL   : https://www.kdenlive.org/
+Summary        : Non-linear video editor
+@@ keepassxc
+Name           : keepassxc
+Version        : 2.8.0-1.1
+Upstream URL   : https://keepassxc.org/
+Summary        : Qt6-based Password Manager
+@@ kitty
+Name           : kitty
+Version        : 0.51.1-1.1
+Upstream URL   : https://sw.kovidgoyal.net/kitty/
+Summary        : A GPU-based terminal emulator
+@@ krita
+Name           : krita
+Version        : 5.3.5-1.1
+Upstream URL   : https://www.krita.org/
+Summary        : Digital Painting Application
+@@ lazygit
+Name           : lazygit
+Version        : 0.66.3-1.1
+Upstream URL   : https://github.com/jesseduffield/lazygit
+Summary        : Simple terminal UI for git commands
+@@ libreoffice
+Name           : libreoffice
+Version        : 26.8.3.1-2.1
+Upstream URL   : https://www.documentfoundation.org/
+Summary        : A Free Office Suite (Framework)
+@@ lutris
+Name           : lutris
+Version        : 0.5.23-1.1
+Upstream URL   : https://lutris.net
+Summary        : Manager for game installation and execution
+@@ mpv
+Name           : mpv
+Version        : 0.42.0-1.1
+Upstream URL   : https://mpv.io
+Summary        : Advanced general-purpose multimedia player
+@@ neovim
+Name           : neovim
+Version        : 0.12.6-1.1
+Upstream URL   : https://neovim.io/
+Summary        : Vim-fork focused on extensibility and agility
+@@ nodejs-default
+Name           : nodejs-default
+Version        : 16.2-1.1
+Upstream URL   : https://github.com/AdamMajer/nodejs-packaging
+Summary        : Default version of nodejs
+@@ obs-studio
+Name           : obs-studio
+Version        : 33.0.1-1.2
+Upstream URL   : https://obsproject.com/
+Summary        : Free and open source software for video recording and live streaming
+@@ qbittorrent
+Name           : qbittorrent
+Version        : 5.3.1-1.1
+Upstream URL   : https://qbittorrent.org
+Summary        : A BitTorrent client in Qt
+@@ ripgrep
+Name           : ripgrep
+Version        : 16.0.0-1.1
+Upstream URL   : https://github.com/BurntSushi/ripgrep
+Summary        : A search tool that combines ag with grep
+@@ rustup
+Name           : rustup
+Version        : 1.29.3~0-1.1
+Upstream URL   : https://github.com/rust-lang/rustup
+Summary        : A tool for managing user Rust toolchains
+@@ starship
+Name           : starship
+Version        : 1.27.0-1.1
+Upstream URL   : https://starship.rs/
+Summary        : A customizable prompt for many shells
+@@ steam
+Name           : steam
+Version        : 1.0.0.87-1.2
+Upstream URL   : https://www.steampowered.com/
+Summary        : Installer for Valve's digital software distribution service
+@@ syncthing
+Name           : syncthing
+Version        : 2.1.7-1.1
+Upstream URL   : https://syncthing.net/
+Summary        : Continuous File Synchronisation
+@@ telegram-desktop
+Name           : telegram-desktop
+Version        : 7.4.7-1.2
+Upstream URL   : https://github.com/telegramdesktop/tdesktop
+Summary        : Messaging application with a focus on speed and security
+@@ tmux
+Name           : tmux
+Version        : 3.8-2.1
+Upstream URL   : https://tmux.github.io/
+Summary        : Terminal multiplexer
+@@ transmission-gtk
+Name           : transmission-gtk
+Version        : 4.1.4-1.1
+Upstream URL   : https://www.transmissionbt.com/
+Summary        : GTK client for the "transmission" BitTorrent client
+@@ vim
+Name           : vim
+Version        : 9.2.1202-1.1
+Upstream URL   : https://www.vim.org/
+Summary        : Vi IMproved
+@@ vlc
+Name           : vlc
+Version        : 3.0.24-6.2
+Upstream URL   : http://www.videolan.org
+Summary        : Graphical media player
+@@ wget
+Name           : wget
+Version        : 1.25.0-7.1
+Upstream URL   : https://www.gnu.org/software/wget/
+Summary        : A Tool for Mirroring FTP and HTTP Servers
+@@ wireshark
+Name           : wireshark
+Version        : 4.6.10-1.1
+Upstream URL   : https://www.wireshark.org/
+Summary        : A Network Traffic Analyser
+@@ zsh
+Name           : zsh
+Version        : 5.9-12.6
+Upstream URL   : https://www.zsh.org
+Summary        : Shell with comprehensive completion
+@@ zoom

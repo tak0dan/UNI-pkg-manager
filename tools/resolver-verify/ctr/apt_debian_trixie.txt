@@ -1,0 +1,307 @@
+@@ 7zip
+Package: 7zip
+Version: 25.01+dfsg-1~deb13u2
+Description: 7-Zip file archiver with a high compression ratio
+Description-md5: 391063b95a84a6bdd7463a9ac8f12500
+Homepage: https://www.7-zip.org/
+@@ alacritty
+Package: alacritty
+Version: 0.15.1-3
+Description: Fast, cross-platform, OpenGL terminal emulator
+Description-md5: 20f2b69e0d0a4575e32d49880cfb2ae6
+Homepage: https://alacritty.org
+@@ audacity
+Package: audacity
+Version: 3.7.3+dfsg-1
+Description: fast, cross-platform audio editor
+Description-md5: f3049c5343ef448931624eb10a0c6627
+Homepage: https://www.audacityteam.org/
+@@ bat
+Package: bat
+Version: 0.25.0-2+b2
+Description: cat(1) clone with syntax highlighting and git integration
+Description-md5: fe57157c2e97d51f6072ac586ca26707
+Homepage: https://github.com/sharkdp/bat
+@@ blender
+Package: blender
+Version: 4.3.2+dfsg-2
+Description: Very fast and versatile 3D modeller/renderer
+Description-md5: 90b4f36fda45432800e6a278de5b06b4
+Homepage: https://www.blender.org/
+@@ btop
+Package: btop
+Version: 1.3.2-0.1
+Description: Modern and colorful command line resource monitor that shows usage and stats
+Description-md5: 73df6c70fe01f5bf05cca0e3031c1fe2
+Homepage: https://github.com/aristocratos/btop
+@@ chromium
+Package: chromium
+Version: 156.0.8078.114-1~deb13u1
+Description: web browser
+Description-md5: 3a7ed4512cf49e4fe53b4490bcc1060b
+Homepage: http://www.chromium.org/Home
+@@ cmake
+Package: cmake
+Version: 3.31.6-2
+Description: cross-platform, open-source make system
+Description-md5: b60d0479b91d22665e465b5cec287c83
+Homepage: https://cmake.org/
+@@ code
+@@ curl
+Package: curl
+Version: 8.14.1-2+deb13u7
+Description: command line tool for transferring data with URL syntax
+Description-md5: f83293d10df083ae6f7bb7d01642913c
+Homepage: https://curl.se/
+@@ emacs
+Package: emacs
+Version: 1:30.1+1-6+deb13u1
+Description: GNU Emacs editor (metapackage)
+Description-md5: f991b22b712b84422dc583d29a7b2171
+Homepage: https://www.gnu.org/software/emacs/
+@@ eza
+Package: eza
+Version: 0.21.0-1+b1
+Description: Modern replacement for ls
+Description-md5: 7ed1042380d482b0c7e7072e0ce6ac97
+Homepage: https://github.com/eza-community/eza
+@@ fd-find
+Package: fd-find
+Version: 10.2.0-1+b5
+Description: Simple, fast and user-friendly alternative to find
+Description-md5: 35e6be181e7a38f72537091a1e6d254a
+Homepage: https://github.com/sharkdp/fd
+@@ ffmpeg
+Package: ffmpeg
+Version: 7:7.1.5-0+deb13u1
+Description: Tools for transcoding, streaming and playing of multimedia files
+Description-md5: 65e8a3535a2f8cd488043b49edb871b2
+Homepage: https://ffmpeg.org/
+@@ filezilla
+Package: filezilla
+Version: 3.68.1-1
+Description: Full-featured graphical FTP/FTPS/SFTP client
+Description-md5: a0bbb4b0aab81562be7ff869142e4396
+Homepage: https://filezilla-project.org/
+@@ firefox
+@@ fish
+Package: fish
+Version: 4.0.2-1
+Description: friendly interactive shell
+Description-md5: 4a81d010b32d85ddb0d5779f50958db5
+Homepage: http://fishshell.com/
+@@ fzf
+Package: fzf
+Version: 0.60.3-1+b2
+Description: general-purpose command-line fuzzy finder
+Description-md5: a0bfeecf96a19354d63fcb504b7530c9
+Homepage: https://github.com/junegunn/fzf
+@@ gh
+Package: gh
+Version: 2.46.0-3
+Description: GitHub CLI, GitHub’s official command line tool
+Description-md5: 3d12a99dda569158626806f640f0120d
+Homepage: https://cli.github.com/
+@@ gimp
+Package: gimp
+Version: 3.0.4-3+deb13u11
+Description: GNU Image Manipulation Program
+Description-md5: 0c13253910a0a1bd77c64d38c07351a0
+Homepage: https://www.gimp.org/
+@@ git
+Package: git
+Version: 1:2.47.3-0+deb13u1
+Description: fast, scalable, distributed revision control system
+Description-md5: c1f968556452a190fe359bffd151c012
+Homepage: https://git-scm.com/
+@@ git-delta
+Package: git-delta
+Version: 0.18.2-4+b1
+Description: syntax-highlighting pager for git, diff, and grep output
+Description-md5: 5321a4c9ad3ebbcc7fa824cddf867acf
+Homepage: https://dandavison.github.io/delta/
+@@ golang-go
+Package: golang-go
+Version: 2:1.24~2
+Description: Go programming language compiler, linker, compiled stdlib
+Description-md5: 4b644c1329d03644c1e0137da5dcdaf3
+Homepage: https://golang.org
+@@ handbrake
+Package: handbrake
+Version: 1.9.2+ds1-1
+Description: versatile DVD ripper and video transcoder (GTK+ GUI)
+Description-md5: eeba9245b2e11345e1ac7e71db495015
+Homepage: https://handbrake.fr/
+@@ htop
+Package: htop
+Version: 3.4.1-5
+Description: interactive processes viewer
+Description-md5: 8eb5aa19b3c92a975dc78e2165f6688d
+Homepage: https://htop.dev/
+@@ imagemagick
+Package: imagemagick
+Version: 8:7.1.1.43+dfsg1-1+deb13u14
+Description: image manipulation programs -- binaries
+Description-md5: e7c9231200f9975eff8c6caddc527dbf
+Homepage: https://www.imagemagick.org/
+@@ inkscape
+Package: inkscape
+Version: 1.4-6
+Description: vector-based drawing program
+Description-md5: fd78d7e3f908aaaa647abcf642a7ea9f
+Homepage: https://inkscape.org
+@@ jq
+Package: jq
+Version: 1.7.1-6+deb13u4
+Description: lightweight and flexible command-line JSON processor
+Description-md5: fd8d7d97b13012ce68c52772c1ce56aa
+Homepage: https://jqlang.github.io/jq
+@@ kdenlive
+Package: kdenlive
+Version: 24.12.3-2+deb13u1
+Description: non-linear video editor
+Description-md5: 4e8f8c02918f6de02fc8e354d08ec99c
+Homepage: https://kdenlive.org/
+@@ keepassxc
+Package: keepassxc
+Version: 2.7.10+dfsg1-1
+Description: Cross Platform Password Manager (transitional package)
+Description-md5: 488233e519217e34f1bda89fe55058de
+Homepage: https://keepassxc.org/
+@@ kitty
+Package: kitty
+Version: 0.41.1-2+deb13u2
+Description: fast, featureful, GPU based terminal emulator
+Description-md5: 324ca9ac9df1a1576761aaf85cff7171
+Homepage: https://sw.kovidgoyal.net/kitty/
+@@ krita
+Package: krita
+Version: 1:5.2.9+dfsg-1+deb13u1
+Description: pixel-based image manipulation program
+Description-md5: cad766809ad07bc61817bcf9d8a74ddb
+Homepage: https://krita.org/
+@@ lazygit
+Package: lazygit
+Version: 0.50.0+ds1-1+b2
+Description: Simple terminal UI for git commands
+Description-md5: 5eb7997bac73ffaf5714daedae9ed607
+Homepage: https://github.com/jesseduffield/lazygit
+@@ libreoffice
+Package: libreoffice
+Version: 4:26.8.3.1-0+deb13u1
+Description: office productivity suite (metapackage)
+Description-md5: 9c96d26ff91819e8ffbaf00f05d481e4
+Homepage: http://www.libreoffice.org
+@@ lutris
+@@ mpv
+Package: mpv
+Version: 0.40.0-3+deb13u1
+Description: video player based on MPlayer/mplayer2
+Description-md5: 42d61bf874a5fe751d6c1a8601d1276d
+Homepage: https://mpv.io/
+@@ neovim
+Package: neovim
+Version: 0.10.4-8+deb13u1
+Description: heavily refactored vim fork
+Description-md5: cc27d693d853e57070e8edb4f6132d4c
+Homepage: https://neovim.io/
+@@ nodejs
+Package: nodejs
+Version: 20.19.2+dfsg-1+deb13u3
+Description: evented I/O for V8 javascript - runtime executable
+Description-md5: 0d0bbaed314d7d26588d112ee4ede074
+Homepage: https://nodejs.org/
+@@ obs-studio
+Package: obs-studio
+Version: 30.2.3+dfsg-3
+Description: recorder and streamer for live video content
+Description-md5: cbfc110806d932e7f3e83ac87b6bfc7e
+Homepage: https://obsproject.com
+@@ qbittorrent
+Package: qbittorrent
+Version: 5.1.0-2
+Description: bittorrent client based on libtorrent-rasterbar with a Qt5 GUI
+Description-md5: 8b7198cba2f29588a45a5b59210f9f32
+Homepage: https://www.qbittorrent.org/
+@@ ripgrep
+Package: ripgrep
+Version: 14.1.1-1+b4
+Description: Recursively searches directories for a regex pattern
+Description-md5: 45d1dfa98f350bc31d65169b0acf761d
+Homepage: https://github.com/BurntSushi/ripgrep
+@@ rustup
+Package: rustup
+Version: 1.27.1-3+b1
+Description: Rust toolchain installer
+Description-md5: fbc9cf361ca0c80d3e5ee6808ba31210
+Homepage: https://github.com/rust-lang/rustup
+@@ starship
+Package: starship
+Version: 1.22.1-5
+Description: fast and customizable shell prompt
+Description-md5: c29a4dcf02902a4bfc52d9838690c3fd
+Homepage: https://starship.rs
+@@ steam-installer
+@@ syncthing
+Package: syncthing
+Version: 1.29.5~ds1-2
+Description: decentralized file synchronization
+Description-md5: 1a4918fe5ed39dee33ebb3642be28ec0
+Homepage: https://www.syncthing.net/
+@@ telegram-desktop
+@@ thunderbird
+Package: thunderbird
+Version: 1:153.8.0esr-1~deb13u1
+Description: mail/news client with RSS, chat and integrated spam filter support
+Description-md5: 751154d79baa86dd0bb50b2b6fd36be3
+Homepage: https://www.thunderbird.net/
+@@ tmux
+Package: tmux
+Version: 3.5a-3
+Description: terminal multiplexer
+Description-md5: dc6ff920cb9183a42694d0ea54835078
+Homepage: https://github.com/tmux/tmux/wiki
+@@ transmission-gtk
+Package: transmission-gtk
+Version: 4.1.0~beta2+dfsg-3+deb13u2
+Description: lightweight BitTorrent client (GTK+ interface)
+Description-md5: 2a49d29e6e551104026a39357f5968bb
+Homepage: https://transmissionbt.com/
+@@ vim
+Package: vim
+Version: 2:9.1.1230-2+deb13u2
+Description: Vi IMproved - enhanced vi editor
+Description-md5: 59e8b8f7757db8b53566d5d119872de8
+Homepage: https://www.vim.org/
+@@ virtualbox
+@@ vlc
+Package: vlc
+Version: 3.0.24-0+deb13u1
+Description: multimedia player and streamer
+Description-md5: d96da6b991aa50928533b16fb11b3136
+Homepage: https://www.videolan.org/vlc/
+@@ wget
+Package: wget
+Version: 1.25.0-2
+Description: retrieves files from the web
+Description-md5: 63a4a740bcd9e8e94bf661e4f1806e02
+Homepage: https://www.gnu.org/software/wget/
+@@ wireshark
+Package: wireshark
+Version: 4.4.19-0+deb13u1
+Description: network traffic analyzer - graphical interface
+Description-md5: 1bd0e02c3e760c49351c9f2bd07e1757
+Homepage: https://www.wireshark.org/
+@@ yq
+Package: yq
+Version: 3.4.3-2
+Description: Command-line YAML processor - jq wrapper for YAML documents
+Description-md5: e168e9bd0cea1c19c11e7739b09b2fa1
+Homepage: https://github.com/kislyuk/yq
+@@ zsh
+Package: zsh
+Version: 5.9-8+b25
+Description: shell with lots of features
+Description-md5: a129d6b2d23d2d5d3a6b822d3f8f856d
+Homepage: https://www.zsh.org/
+@@ zoom

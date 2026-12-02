@@ -97,7 +97,7 @@ flatpak = ["io.mpv.Mpv"]
 nix = ["mpv"]
 brew = ["mpv"]
 scoop = ["mpv"]
-choco = ["mpv"]
+choco = ["mpvio"]  # choco "mpv" is deprecated in favour of mpvio
 
 [packages.gimp]
 pacman = ["gimp"]
@@ -891,6 +891,11 @@ choco = ["nodejs.install"]
 
 [spellings.neovim]
 choco = ["neovim.install"]
+
+[collisions.apt]
+# Read in Debian trixie metadata (delta also in Ubuntu 24.04): these names are other programs.
+delta = "a heuristic minimizer of interesting files (not git-delta)"
+slack = "a configuration management program for lazy admins (not the Slack client)"
 
 [relations.swww]
 to = "awww"
