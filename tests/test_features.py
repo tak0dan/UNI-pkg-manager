@@ -126,11 +126,11 @@ class Themes(Tmp):
             self.assertIn(wanted, {t["id"] for t in themes_extra.THEMES})
         self.assertLess(next(t for t in themes_extra.THEMES if t["id"] == "midnight")["opacity"], 100)
 
-    def test_the_twelve_worlds(self):
+    def test_every_world(self):
         self.assertEqual({w["skin"] for w in themes_extra.WORLDS},
                          {"cyberpunk", "witcher", "hob", "it-takes-two", "plast", "linkin-park", "arch", "sunshine-os",
                           "endeavouros", "minecraft", "valheim", "outward", "abstract-flower", "space-nebula", "desert",
-                          "desert-duality"})
+                          "desert-duality", "lofi-kohana"})
         for world in themes_extra.WORLDS:
             checked = prefs.check_theme(world)
             self.assertEqual((checked["skin"], checked["radius"]), (world["skin"], world["radius"]))

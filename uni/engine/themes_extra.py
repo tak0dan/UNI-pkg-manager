@@ -17,19 +17,20 @@ def W(skin, label, bg, surface, primary, text, accent, radius, about, opacity=10
             "skin": skin, "radius": radius}
 
 
-# Unofficial and only inspired by what they are named after. The art is original (see skins.py).
+# Unofficial and only inspired by what they are named after. The store's skins.py draws or paints each backdrop.
+# The palettes of worlds with a supplied wallpaper are derived from that picture (OKLCH, WCAG contrast).
 WORLDS = [
-    W("cyberpunk", "Cyberpunk 2077", "#0a0a12", "#15151f", "#fcee0a", "#e6f7ff", "#00a8b8", 0,
+    W("cyberpunk", "Cyberpunk 2077", "#0e100f", "#171918", "#ff7b77", "#d4b2ae", "#00aabb", 0,
       "Cyberpunk 2077: Night City, the Relic, chrome and neon. Unofficial fan styling.", 92),
     W("witcher", "The Witcher 3: Bestiary", "#14100c", "#221b14", "#c9a45c", "#e6d8b8", "#8e1f1f", 2,
       "The Witcher 3: Wolf School medallion, silver sword, potions and a monster-hunter's journal. Unofficial fan styling.", 94),
     W("hob", "Hob: The Old World", "#0f2a2c", "#17393a", "#ffad5c", "#eaf4e2", "#2f9c88", 18,
       "Hob: the Old World, its ancient machinery, green wilds and glowing energy. Unofficial fan styling."),
-    W("it-takes-two", "It Takes Two", "#1a0f0b", "#2c1b13", "#ffb45c", "#fdf1de", "#b8341f", 16,
+    W("it-takes-two", "It Takes Two", "#120e0e", "#1b1717", "#f18562", "#d2b2a8", "#ad403f", 16,
       "It Takes Two: Cody's hammer, May's nails, the toolbox and handmade co-op worlds. Unofficial fan styling."),
     W("plast", "Scout Camp", "#10241b", "#193226", "#f5cf47", "#eef3e2", "#4f8a5b", 10, "Inspired by Plast, the Ukrainian scouts"),
     W("linkin-park", "Hybrid Noise", "#111111", "#1b1b1b", "#ff3b4e", "#ece8e0", "#c8102e", 0, "Inspired by Linkin Park"),
-    W("arch", "Arch Linux", "#09111a", "#121e29", "#1793d1", "#e0e9ef", "#45b8e8", 4,
+    W("arch", "Arch Linux", "#0f0f10", "#181819", "#76aac7", "#a0bdce", "#aa433f", 4,
       "Arch Linux: pacman output, package keys, tiling and the official blue palette. Unofficial fan styling.", 94),
     W("sunshine-os", "Sunshine OS", "#100b20", "#211a35", "#ffbd51", "#f6e8ce", "#c25c35", 18,
       "Sunshine OS: the gold sun sigil, starfield and flowing orbit lines from its wallpaper.", 88),
@@ -37,9 +38,9 @@ WORLDS = [
       "EndeavourOS: the EOS compass, discovery and its violet-blue-red identity. Unofficial fan styling.", 92),
     W("minecraft", "Minecraft", "#1e1a17", "#30302f", "#ffff55", "#ffffff", "#3c8527", 0,
       "Minecraft: diamond pickaxe, golden apple, grass blocks and diamond ore. Unofficial fan styling.", 95),
-    W("valheim", "Valheim: Vegvisir", "#10181a", "#1c2524", "#e8b04a", "#e2d8c2", "#7a8f6a", 3,
+    W("valheim", "Valheim: Vegvisir", "#110f0e", "#1a1817", "#86a2e8", "#aebad5", "#f18143", 3,
       "Valheim: Vegvisir, iron shield, longship timber and the northern aurora. Unofficial fan styling.", 92),
-    W("outward", "Outward: Adventurer's Pack", "#11151c", "#1b212c", "#d9a85a", "#efe5cf", "#8a6a3a", 2,
+    W("outward", "Outward: Adventurer's Pack", "#100f0f", "#191818", "#eb8b46", "#d0b4a3", "#f3b859", 2,
       "Outward: the adventurer's backpack, survival kit, potions and equipment slots. Unofficial fan styling.", 94),
     W("abstract-flower", "Abstract Flower", "#10191c", "#1c2a2d", "#f17847", "#f4e8d5", "#83b1b8", 18,
       "Sculptural silk petals in coral, ivory and blue-green, from the supplied Abstract Flower wallpaper.", 88),
@@ -49,6 +50,8 @@ WORLDS = [
       "The supplied desert wallpaper: ember dunes, a bright horizon and ringed planets.", 90),
     W("desert-duality", "Desert Duality", "#202431", "#2b3040", "#ff7657", "#e8e5ee", "#94c9d8", 8,
       "The supplied Desert Duality wallpaper: cool ash plains split by molten orange ridges.", 88),
+    W("lofi-kohana", "Lofi Kohana", "#110f0f", "#1a1818", "#f18943", "#d0b4a3", "#6461b0", 16,
+      "The supplied Lofi Kohana wallpaper: a late study session by lamp light under a violet dusk."),
 ]
 
 
