@@ -1,14 +1,16 @@
 """Is there a newer Sunshine Store, and how is it installed here?
 
 Arch-based systems ask the AUR, because that is where their package comes from. Every other
-system, Windows included, asks the project's GitHub releases and updates with the installer of
-that release. Nothing is installed without the user saying so.
+system, Windows included, asks for the project's newest release tag (git's listing, which has no
+request limit and does not depend on somebody also publishing a release page) and updates with the
+installer of that tag. Nothing is installed without the user saying so.
 
     python -m uni.engine.appupdate run v0.8.0     (what the store runs after "Update" on non-Arch systems)
 """
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -24,7 +26,7 @@ from . import system
 PACKAGE = "sunshine-store"
 REPO = "tak0dan/sunshine-store"
 AUR_URL = f"https://aur.archlinux.org/rpc/v5/info?arg[]={PACKAGE}"
-GITHUB_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
+TAGS_URL = f"https://github.com/{REPO}.git/info/refs?service=git-upload-pack"
 RELEASE_PAGE = f"https://github.com/{REPO}/releases/tag/"
 RAW = f"https://raw.githubusercontent.com/{REPO}/"
 # Versions end up in addresses and commands, so only plain release numbers are accepted.
@@ -50,10 +52,18 @@ def parse(version: str) -> tuple:
     return tuple(numbers) or (0,)
 
 
-def _fetch(url: str) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": "sunshine-store", "Accept": "application/json"})
+def release_tags(listing: bytes) -> list:
+    """The whole plain version tags in git's listing: no pre-releases, nothing cut short."""
+    names = (t.decode("ascii", "replace") for t in re.findall(rb"refs/tags/([^\s\x00^]+)", listing))
+    return [n for n in names if "." in n and VERSION.fullmatch(n)]
+
+
+def _fetch(url: str):
+    """The AUR's answer as a dict; for TAGS_URL the list of release tags."""
+    req = urllib.request.Request(url, headers={"User-Agent": "sunshine-store"})
     with urllib.request.urlopen(req, timeout=15) as r:
-        return json.loads(r.read(2_000_000))
+        body = r.read(2_000_000)
+    return release_tags(body) if url == TAGS_URL else json.loads(body)
 
 
 def check(current: str, os_release: dict | None = None, fetch=_fetch) -> Update | None:
@@ -66,9 +76,9 @@ def check(current: str, os_release: dict | None = None, fetch=_fetch) -> Update 
             results = fetch(AUR_URL).get("results") or []
             found = next((r.get("Version") for r in results if r.get("Name") == PACKAGE), "")
         else:
-            release = fetch(GITHUB_URL)
-            found = "" if release.get("draft") or release.get("prerelease") else release.get("tag_name", "")
-    except (OSError, ValueError, AttributeError, TypeError):
+            tags = [t for t in fetch(TAGS_URL) if isinstance(t, str) and VERSION.fullmatch(t)]
+            found = max(tags, key=parse, default="")
+    except (OSError, http.client.HTTPException, ValueError, AttributeError, TypeError):
         return None
     newer = parse(found)
     if not newer or not parse(current) or newer <= parse(current):
@@ -102,9 +112,15 @@ def run_installer(tag: str) -> int:
     print(f"Downloading {url}", flush=True)
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "sunshine-store"}), timeout=30) as r:
+            if not r.geturl().startswith("https://"):
+                raise OSError(f"redirected away from HTTPS to {r.geturl()}")
             script = r.read(1_000_000)
-    except OSError as exc:
+    except (OSError, http.client.HTTPException) as exc:
         print(f"Could not download the installer: {exc}", file=sys.stderr)
+        return 1
+    # A cut-off answer or a sign-in page must not run: it could even "succeed" without doing anything.
+    if not (script.startswith(b"#!") and script.rstrip().endswith(b'main "$@"')):
+        print("The download is not a complete installer. Nothing was changed.", file=sys.stderr)
         return 1
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "install.sh")

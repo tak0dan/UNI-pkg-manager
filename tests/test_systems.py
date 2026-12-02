@@ -1,4 +1,5 @@
 """Other system bases, the store's update check and what a bare `uni` does. Nothing is installed."""
+import http.client
 import io
 import os
 import sys
@@ -102,15 +103,44 @@ class StoreUpdates(unittest.TestCase):
         self.assertEqual((found.version, found.channel), ("0.9.0", "aur"))
         self.assertEqual(asked, [appupdate.AUR_URL])
 
-    def test_other_bases_ask_github(self):
+    def test_other_bases_take_the_newest_release_tag(self):
         for release in (DEBIAN, FEDORA, SUSE):
-            found, asked = self.check(release, {"tag_name": "v0.10.0"})
+            found, asked = self.check(release, ["v0.9.0", "v0.10.0", "v0.9.9"])
             self.assertEqual((found.version, found.channel), ("0.10.0", "github"))
-            self.assertEqual(asked, [appupdate.GITHUB_URL])
+            self.assertEqual(asked, [appupdate.TAGS_URL])
+
+    def test_git_listing_gives_whole_version_tags_only(self):
+        listing = (b"001e# service=git-upload-pack\n0000015faaaa HEAD\x00multi_ack\n003dbbbb refs/tags/v0.5.0\n"
+                   b"0040bbbb refs/tags/v0.5.0^{}\n003dcccc refs/tags/v0.10.1\n0041eeee refs/tags/v0.11.0-rc1\n"
+                   b"003bffff refs/tags/v7\n003bffff refs/tags/nightly\n0000")
+        self.assertEqual(appupdate.release_tags(listing), ["v0.5.0", "v0.5.0", "v0.10.1"])
+        self.assertEqual(appupdate.release_tags(b"<html>rate limited</html>"), [])
+
+    def test_a_broken_download_is_no_update_and_never_runs(self):
+        def cut(url):
+            raise http.client.IncompleteRead(b"")
+        self.assertIsNone(appupdate.check("0.8.0", DEBIAN, cut))
+
+        class Reply(io.BytesIO):
+            url = "https://example.invalid/install.sh"
+
+            def geturl(self):
+                return self.url
+
+        for body, url in ((b"#!/bin/sh\nmain() {\n", Reply.url), (b"", Reply.url), (b"<html>sign in</html>", Reply.url),
+                          (b'#!/bin/sh\nmain "$@"\n', "http://example.invalid/install.sh")):
+            reply = Reply(body)
+            reply.url = url
+            with mock.patch("urllib.request.urlopen", return_value=reply), mock.patch("subprocess.call") as call:
+                self.assertEqual(appupdate.run_installer("v9.0.0"), 1, body)
+                call.assert_not_called()
+        with mock.patch("urllib.request.urlopen", return_value=Reply(b'#!/bin/sh\nmain "$@"\n')), \
+                mock.patch("subprocess.call", return_value=0) as call:
+            self.assertEqual(appupdate.run_installer("v9.0.0"), 0)
+            call.assert_called_once()
 
     def test_nothing_to_offer(self):
-        for answer in ({"tag_name": "v0.8.0"}, {"tag_name": "v0.8"}, {"tag_name": "v0.7.9"}, {"tag_name": "v9.0;rm -rf /"},
-                       {"tag_name": "v9.0.0", "prerelease": True}, {}, []):
+        for answer in (["v0.8.0"], ["v0.8"], ["v0.7.9"], ["v9.0;rm -rf /"], ["v9.0.0-rc1"], [], None):
             self.assertIsNone(self.check(DEBIAN, answer)[0], answer)
 
     def test_commands(self):
