@@ -17,6 +17,11 @@ choco   = { enabled = false, priority = 7 }
 scoop   = { enabled = false, priority = 7 }
 appimage = { enabled = false, priority = 8 } # AppImageHub catalogue, installed to ~/Applications
 brew    = { enabled = false, priority = 9 }  # Homebrew (Linux, macOS)
+# Language packages. A plain name never resolves to them: say `--from npm`. When on, they take
+# part in `uni search` and `uni update`. Installed into your own folders only, never with sudo.
+npm     = { enabled = false, priority = 10 } # global packages; ~/.local when npm's folder is not yours
+pnpm    = { enabled = false, priority = 11 } # global packages (needs `pnpm setup` once)
+pip     = { enabled = false, priority = 12 } # pipx, else uni's own virtual environment; optional: python = "..."
 
 [pins]
 # Prefer one source for a specific name, e.g. discord = "flatpak"

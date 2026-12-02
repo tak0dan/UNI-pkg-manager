@@ -56,9 +56,10 @@ def linux_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
     (an AUR helper wraps pacman). AppImage and Windows programs (Wine) need no manager, but neither runs in Termux."""
     release = detect.read_os_release() if os_release is None else os_release
     base = native(release, which)
+    languages = tuple(s for s, tools in detect.LANGUAGE_TOOLS.items() if any(which(t) for t in tools))
     if detect.is_termux(release):
-        return (base,) if base else ()
-    found = {"appimage", "wine"} | {name for name in ("flatpak", "snap") if which(name)}
+        return ((base,) if base else ()) + languages
+    found = {"appimage", "wine", *languages} | {name for name in ("flatpak", "snap") if which(name)}
     if base == "pacman":
         found.add("aur")                               # the AUR can be searched without a helper
     first = ("aur",) if base == "pacman" else ()

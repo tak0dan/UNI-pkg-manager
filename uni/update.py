@@ -9,7 +9,8 @@ from __future__ import annotations
 import shutil
 
 from . import detect
-from .backends import NIX_FLAGS, WINGET_NOTHING_TO_DO, Backend, Step
+from .backends import NIX_FLAGS, WINGET_NOTHING_TO_DO, Backend, BackendError, Step
+from .render import warn
 
 WINGET_AGREE = ["--accept-package-agreements", "--accept-source-agreements"]
 
@@ -31,6 +32,18 @@ def sections(available: dict[str, Backend], yes: bool = False, only: list[str] |
         if sid in ("paru", "yay", "appimage") or (only and sid not in only) or (not only and detect.is_foreign(sid, native)):
             continue
         backend = available[sid]
+        if sid in detect.LANGUAGE_SOURCES:
+            # part of "everything" only when switched on; naming it is enough otherwise
+            if not (only or backend.options.get("enabled")):
+                continue
+            try:
+                steps = backend.update(yes)
+            except BackendError as exc:
+                warn(str(exc))
+                continue
+            if steps:
+                found.append((sid, steps))
+            continue
         if sid == "pacman":
             steps = [Step(["pacman", "-Syu", *y("--noconfirm")], True, interactive=True)]
         elif sid == "aur":

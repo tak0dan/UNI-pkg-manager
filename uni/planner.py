@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 
 from . import capabilities, frontends, resolver
-from .backends import Step
+from .backends import BackendError, Step
 from .model import Candidate, Intent
 from .names import SYSTEM_MANAGERS, foreign_manager
 from .resolver import Resolution
@@ -213,12 +213,18 @@ def finalize(d: Draft, chosen: list[Candidate], ctx: resolver.Context, cfg: dict
     steps: list[Step] = []
     for sid, group in by_backend.items():
         backend = ctx.backends[sid]
-        if remove:
-            steps += backend.remove(group, assume_yes or intent.yes, intent.flags)
-        else:
-            steps += backend.install(group, assume_yes or intent.yes)
+        try:
+            if remove:
+                steps += backend.remove(group, assume_yes or intent.yes, intent.flags)
+            else:
+                steps += backend.install(group, assume_yes or intent.yes)
+        except BackendError as exc:
+            raise PlanError(str(exc)) from exc
 
     notices: list[str] = []
+    if not remove:
+        for sid, group in by_backend.items():
+            notices += getattr(ctx.backends[sid], "notices", lambda _: [])(group)
     resolution: list[dict] = []
     for term, cand, res in zip(intent.terms, chosen, d.resolutions):
         if res.skipped is not None:
@@ -266,8 +272,11 @@ def preview(d: Draft, cand: Candidate, ctx: resolver.Context) -> str:
     """The command one candidate would run, for the picker."""
     remove = d.intent.op == "remove"
     backend = ctx.backends[cand.source]
-    if remove:
-        steps = backend.remove([cand], True, d.intent.flags)
-    else:
-        steps = backend.install([cand], True)
+    try:
+        if remove:
+            steps = backend.remove([cand], True, d.intent.flags)
+        else:
+            steps = backend.install([cand], True)
+    except BackendError as exc:
+        return str(exc)
     return " ; ".join(" ".join(s.argv) for s in steps)

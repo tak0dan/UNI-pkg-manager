@@ -34,7 +34,7 @@ def module(name: str) -> list:
     return [python(), "-m", f"uni.engine.{name}"]
 
 
-UNI_SOURCES = (*system.NATIVE_SOURCES, "aur", "flatpak", "snap")
+UNI_SOURCES = (*system.NATIVE_SOURCES, "aur", "flatpak", "snap", *detect.LANGUAGE_SOURCES)
 # Changes that go through the root helper. Termux's `pkg` runs as the user.
 ROOT_SOURCES = tuple(s for s in system.NATIVE_SOURCES if s != "pkg")
 
@@ -190,6 +190,12 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
             argv = [*step.argv[:at], "--noninteractive", *step.argv[at:]]
             steps.append(Step(_title(done) + " (Flatpak)", argv, done))
 
+    for source in detect.LANGUAGE_SOURCES:
+        for removing in (True, False):
+            group = [c for c in changes if c.source == source and c.remove == removing]
+            if group:
+                steps += _language_steps(source, removing, group)
+
     for c in changes:
         if c.source == "appimage":
             argv = [*module("appimage"), "remove" if c.remove else "install", c.ref]
@@ -205,6 +211,35 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
     return steps
 
 
+def _language_steps(source: str, removing: bool, group: list) -> list:
+    """UNI's own commands for npm, pnpm and pip; they run as the user. A refusal is a ValueError."""
+    from . import backend as store
+
+    backend = store.language_backend(source)
+    cands = [unib.Candidate(source, c.ref) for c in group]
+    try:
+        made = backend.remove(cands, True) if removing else backend.install(cands, True)
+    except unib.BackendError as exc:
+        raise ValueError(str(exc)) from exc
+    # the changes count as done when the last command succeeds
+    return [Step(f"{_title(group)} ({source})", s.argv, group if n == len(made) - 1 else [], s.ok_codes)
+            for n, s in enumerate(made)]
+
+
+def _language_updates() -> list:
+    from . import backend as store
+
+    steps = []
+    for source in store.enabled_languages():
+        try:
+            made = store.language_backend(source).update(True)
+        except unib.BackendError as exc:
+            print(exc, file=sys.stderr)
+            continue
+        steps += [Step(f"Updating {source} packages", s.argv, [], s.ok_codes) for s in made]
+    return steps
+
+
 def update_plan(remember: bool = True, helper: str | None = None) -> list:
     """Update everything: system packages, then the AUR, then Flatpak and Snap."""
     if WINDOWS:
@@ -215,11 +250,11 @@ def update_plan(remember: bool = True, helper: str | None = None) -> list:
         return [Step(f"Updating with {source}", s.argv, [], s.ok_codes) for source, steps_ in found for s in steps_]
     if detect.is_termux():
         found = uniu.sections({"pkg": unib.PkgBackend()}, yes=True, native="pkg")
-        return [Step("Updating system packages", s.argv) for _, steps_ in found for s in steps_]
+        return [Step("Updating system packages", s.argv) for _, steps_ in found for s in steps_] + _language_updates()
     helper = aur_helper() if helper is None else helper
     steps = [Step("Updating system packages", argv) for argv in privileged({"upgrade": True}, remember)]
     if helper:
         steps.append(Step("Updating AUR packages", [helper, "-Sua", "--noconfirm", "--sudo", "pkexec"]))
     if shutil.which("flatpak"):
         steps.append(Step("Updating Flatpak apps", ["flatpak", "update", "-y", "--noninteractive"]))
-    return steps
+    return steps + _language_updates()

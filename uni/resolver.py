@@ -158,6 +158,8 @@ class Resolution:
 class Context:
     """Everything resolution needs: config, live backends, curated table, AppStream, Repology."""
 
+    verbose = False  # every query is being printed, so nothing may animate
+
     def __init__(self, cfg: dict, backends: dict[str, Backend], native: str | None,
                  db: PackageDB, repology: Repology, appstream=None):
         self.cfg = cfg
@@ -209,9 +211,10 @@ class Context:
     def priority(self, sid: str) -> int:
         return self._source_cfg(sid).get("priority", 99)
 
-    def rank(self, sid: str) -> tuple[bool, int]:
-        """Another system's manager ranks below every other source, whatever number it was given."""
-        return foreign_manager(sid, self.native), self.priority(sid)
+    def rank(self, sid: str) -> tuple[bool, bool, int]:
+        """Another system's manager ranks below every other source, whatever number it was given,
+        and a language source below every source for programs."""
+        return foreign_manager(sid, self.native), sid in detect.LANGUAGE_SOURCES, self.priority(sid)
 
     def enabled(self, sid: str) -> bool:
         return sid in self.backends and bool(self._source_cfg(sid).get("enabled"))
@@ -225,7 +228,8 @@ class Context:
 
     def available_ids(self) -> list[str]:
         return sorted(detect.ordered(self.backends, self.native),
-                      key=lambda s: (foreign_manager(s, self.native), not self.enabled(s), self.priority(s)))
+                      key=lambda s: (foreign_manager(s, self.native), s in detect.LANGUAGE_SOURCES,
+                                     not self.enabled(s), self.priority(s)))
 
 
 def _leaf(name: str) -> str:
@@ -508,13 +512,27 @@ def same_homepage(a: str, b: str) -> bool:
 
 # ------------------------------------------------------------------------------------------ resolve
 
+def language_name(term: str, source: str, syntax: str = "uni") -> NameSpec:
+    """`name`, `name@version` (npm, pnpm; a scoped name keeps its leading @) or `name==version` (pip)."""
+    name, sep, version = term.partition("==") if source == "pip" else term.rpartition("@")
+    if not (sep and name and version):
+        name, version = term, ""
+    return NameSpec(typed=term, name=name, syntax=syntax, ecos=frozenset({source}), origin=source, version=version)
+
+
 def resolve(term: str, ctx: Context, source: str | None = None, installed_only: bool = False,
             syntax: str = "uni", hints: dict | None = None) -> Resolution:
     res = Resolution(term)
     ctx.forget_queries()
-    spec = parse_name(term, syntax, ctx.native, hints, ctx.db.known)
-
-    rel = ctx.db.relations.get(spec.name)
+    pinned = ctx.pin_for(term)
+    if source is None and pinned in detect.LANGUAGE_SOURCES and pinned in ctx.backends:
+        source = pinned  # a pin is how the user says that a plain name does mean this package
+    if source in detect.LANGUAGE_SOURCES:  # their names and versions follow their own rules
+        spec = language_name(term, source, syntax)
+        rel = None
+    else:
+        spec = parse_name(term, syntax, ctx.native, hints, ctx.db.known)
+        rel = ctx.db.relations.get(spec.name)
     if rel and rel.kind == "renamed":
         res.notes.append(f"'{spec.name}' was renamed to '{rel.to}'; using '{rel.to}'")
         spec = dataclasses.replace(spec, name=rel.to)
@@ -531,7 +549,7 @@ def resolve(term: str, ctx: Context, source: str | None = None, installed_only: 
             return res
         sources = [source]  # explicit: exclusive, no fallback, priorities ignored
     else:
-        sources = ctx.enabled_ids()
+        sources = [s for s in ctx.enabled_ids() if s not in detect.LANGUAGE_SOURCES]  # never for a plain name
         if not sources:
             res.error = "no enabled sources; check [sources] in the config"
             res.code = 1
@@ -601,7 +619,7 @@ def resolve(term: str, ctx: Context, source: str | None = None, installed_only: 
     if source is None and not installed_only:
         # Show where else the program exists, so a disabled source (AUR, snap) is discoverable.
         for sid in ctx.available_ids():
-            if not ctx.enabled(sid):
+            if not ctx.enabled(sid) and sid not in detect.LANGUAGE_SOURCES:
                 res.hints += [c for c, _, _ in search_.look(sid).verified]
 
     res.notes.extend(ctx.repology.warnings + ctx.warnings)
@@ -660,18 +678,18 @@ def search(term: str, ctx: Context, source: str | None = None) -> list[Candidate
     """
     from rapidfuzz import fuzz
 
-    sources = [source] if source else ctx.available_ids()
+    sources = [source] if source else [s for s in ctx.available_ids()
+                                       if s not in detect.LANGUAGE_SOURCES or ctx.enabled(s)]
     found: list[Candidate] = []
     for sid in sources:
         try:
             found.extend(ctx.backends[sid].search(term))
         except BackendError as exc:
             ctx.warnings.append(str(exc))
-    ctx.warnings.clear()  # search reports its own warnings through the caller
 
     def key(c: Candidate):
         on = ctx.enabled(c.source)
-        return (foreign_manager(c.source, ctx.native), not on, ctx.priority(c.source), c.source != ctx.native,
+        return (foreign_manager(c.source, ctx.native), c.source in detect.LANGUAGE_SOURCES, not on, ctx.priority(c.source), c.source != ctx.native,
                 -fuzz.WRatio(term, c.ref), c.ref)
 
     return sorted(found, key=key)

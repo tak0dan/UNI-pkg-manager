@@ -19,7 +19,7 @@ ParseResult = Intent | Passthrough | Invalid
 
 # Every source that can be named with --<source> as shorthand for --from <source>.
 SOURCE_FLAGS = ("native", "pacman", "apt", "dnf", "zypper", "xbps", "pkg", "flatpak", "snap", "aur", "paru", "yay", "nix", "appimage",
-                "winget", "msstore", "choco", "scoop", "brew")
+                "winget", "msstore", "choco", "scoop", "brew", "npm", "pnpm", "pip")
 
 ALLOW_FOREIGN = "--allow-foreign-manager"
 # Arguments that name a file, a download or an operation of one manager: not a program's name.

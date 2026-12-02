@@ -11,6 +11,7 @@ from .names import foreign_manager
 from .queue import Action, Queue
 from .transaction import execute
 from .render import emit_json, warn
+from .sunshine_anim import spin
 
 NAMES = ("options", "scan", "update", "upgrade", "enable", "disable", "queue", "migrate")
 
@@ -169,7 +170,8 @@ def main(argv: list[str], cfg: dict, ctx: resolver.Context, config_path: Path | 
         if command == "options":
             return menu.run(config_path)
         if command == "scan":
-            result = scan.scan(cfg)
+            with spin("Looking for package managers", animate=not (args.json or ctx.verbose)):
+                result = scan.scan(cfg)
             if args.json:
                 emit_json(vars(result))
             else:

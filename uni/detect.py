@@ -38,14 +38,19 @@ SYSTEM_SOURCES = {**{name: name for name in MANAGERS}, "aur": "pacman", "paru": 
 
 WINDOWS_ORDER = ("winget", "choco", "scoop")
 
+# Package sources of one programming language, on any system. Off until switched on, never chosen
+# for a plain name, and always ranked behind the system's own manager and the app sources.
+LANGUAGE_SOURCES = ("npm", "pnpm", "pip")
+LANGUAGE_TOOLS = {"npm": ("npm",), "pnpm": ("pnpm",), "pip": ("pipx", "pip", "pip3")}  # any one will do
+
 # The order of all sources, for listing and for running several of them (updates, the queue, scans).
 ORDER = (*MANAGERS, "winget", "msstore", "choco", "scoop", "aur", "paru", "yay", "flatpak", "snap", "nix",
-         "brew", "appimage")
+         "brew", "appimage", *LANGUAGE_SOURCES)
 # `uni`'s default priorities (lower is preferred), the base of the user's config.toml.
 PRIORITY = {"native": 1, "msstore": 2, "flatpak": 3, "snap": 4, "aur": 5, "nix": 6, "choco": 7, "scoop": 7,
-            "appimage": 8, "brew": 9}
+            "appimage": 8, "brew": 9, "npm": 10, "pnpm": 11, "pip": 12}
 # The store's default order of the sources behind the native manager.
-STORE_ORDER = ("aur", "flatpak", "appimage", "snap", "wine")
+STORE_ORDER = ("aur", "flatpak", "appimage", "snap", "wine", *LANGUAGE_SOURCES)
 
 
 # ------------------------------------------------------------------------------------------ platform
@@ -156,14 +161,14 @@ def is_foreign(source: str, native: str | None) -> bool:
 
 
 def foreign_last(sources: Iterable[str], native: str | None) -> list[str]:
-    """The same order, with every foreign source moved to the bottom."""
-    return sorted(sources, key=lambda s: is_foreign(s, native))
+    """The same order, with language sources behind the others and every foreign source at the bottom."""
+    return sorted(sources, key=lambda s: (is_foreign(s, native), s in LANGUAGE_SOURCES))
 
 
 def ordered(sources: Iterable[str], native: str | None) -> list[str]:
     """Default order: the native manager, the others, foreign managers last."""
     rank = {s: i for i, s in enumerate(ORDER)}
-    return sorted(sources, key=lambda s: (is_foreign(s, native), s != native, rank.get(s, len(rank))))
+    return sorted(sources, key=lambda s: (is_foreign(s, native), s in LANGUAGE_SOURCES, s != native, rank.get(s, len(rank))))
 
 
 @dataclass

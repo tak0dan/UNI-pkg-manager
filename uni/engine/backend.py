@@ -204,7 +204,8 @@ def set_service(on: bool) -> bool:
     return bool(r and r.returncode == 0)
 
 
-SOURCE_LABEL = {"winget": "winget", "msstore": "Microsoft Store", "aur": "AUR", **native.LABELS, "flatpak": "Flathub", "appimage": "AppImage", "snap": "Snap"}
+SOURCE_LABEL = {"winget": "winget", "msstore": "Microsoft Store", "aur": "AUR", **native.LABELS, "flatpak": "Flathub", "appimage": "AppImage", "snap": "Snap",
+                "npm": "npm", "pnpm": "pnpm", "pip": "pip (PyPI)"}
 
 
 def _age(hours) -> str:
@@ -318,6 +319,58 @@ def installed_appimage() -> set:
     return appimage.installed_repos()
 
 
+def enabled_languages(cfg: dict | None = None) -> list:
+    """The language sources this computer has and the user ticked."""
+    on = prefs.get(load_config() if cfg is None else cfg, "sources")
+    return [s for s in detect.LANGUAGE_SOURCES if s in on and s in SOURCES]
+
+
+def language_backend(source: str):
+    """UNI's backend for npm, pnpm or pip, with the user's uni settings for it."""
+    from .. import config
+
+    try:
+        options = config.load()["sources"].get(source, {})
+    except config.ConfigError:
+        options = {}
+    return actions.unib.REGISTRY[source](options)
+
+
+def language_listing(source: str, fresh: bool = False) -> dict:
+    """{name: version}; empty when the tool cannot be asked."""
+    t, v = _cache.get(source, (0, {}))
+    if fresh or time.time() - t > 60:
+        try:
+            v = language_backend(source).listing()
+        except actions.unib.BackendError:
+            v = {}
+        _cache[source] = (time.time(), v)
+    return v
+
+
+def language_search(query: str, sources: list | None = None) -> tuple:
+    """Live results of the ticked language sources as ([App...], [notes]). They are cards of their own:
+    a package that happens to be called like a program is never merged into that program's card.
+    Asks the network, so front ends call it after the catalogue's results are on screen."""
+    apps, notes = [], []
+    for source in enabled_languages() if sources is None else sources:
+        backend = language_backend(source)
+        try:
+            found = backend.search(query)
+        except actions.unib.BackendError as exc:
+            notes.append(str(exc))
+            continue
+        have = language_listing(source)
+        if backend.search_note:
+            notes.append(backend.search_note)
+        for c in found[:20]:
+            app = App(f"{source}:{c.ref}")
+            app.items[source] = Pkg(name=c.ref, source=source, version=c.version, desc=c.description, url=c.url,
+                                    installed=c.ref in have, repo=SOURCE_LABEL[source])
+            apps.append(app)
+    return apps, notes
+
+
 def installed_snap() -> set:
     if not shutil.which("snap"):
         return set()
@@ -349,6 +402,8 @@ def refresh_installed():
     installed_native(True)
     installed_flatpak(True)
     windows_pkgs(True)
+    for source in detect.LANGUAGE_SOURCES:
+        _cache.pop(source, None)
 
 
 # ---------------------------------------------------------------- rows -> apps
@@ -602,6 +657,8 @@ def run_command_for(p: Pkg) -> str:
         return f"flatpak run {p.app_id}"
     if p.source == "snap":
         return f"snap run {p.name}"
+    if p.source in detect.LANGUAGE_SOURCES:
+        return p.name.rsplit("/", 1)[-1]
     if p.source == "appimage":
         e = appimage.load().get(p.app_id)
         return f'"{e["path"]}"' if e else f"~/Applications/{p.label.replace(' ', '')}*.AppImage"
@@ -626,6 +683,8 @@ def run_command_for(p: Pkg) -> str:
 
 
 def command_for(p: Pkg, remove: bool = False) -> str:
+    if p.source in detect.LANGUAGE_SOURCES:    # through uni, which picks a folder of the user's
+        return f"uni {'remove' if remove else 'install'} --from {p.source} {p.name}"
     if p.source in ("winget", "msstore"):
         return f"winget {'uninstall' if remove else 'install'} --id {p.name} --exact --source {p.source}"
     if p.source == "wine":
@@ -674,7 +733,19 @@ def list_updates() -> dict:
         out["aur"] = [l for l in _run([helper, "-Qua"], 90).splitlines() if l.strip()]
     if shutil.which("flatpak"):
         out["flatpak"] = [l.replace("\t", "  ") for l in _run(["flatpak", "remote-ls", "--updates", "--columns=application,version"], 90).splitlines() if l.strip()]
+    out.update(language_updates())
     return out
+
+
+def language_updates() -> dict:
+    found = {}
+    for source in enabled_languages():
+        try:
+            found[source] = [f"{name} {have} -> {new}" for name, have, new in language_backend(source).outdated()]
+        except actions.unib.BackendError as exc:
+            found[source] = []
+            print(exc, file=sys.stderr)
+    return found
 
 
 # ---------------------------------------------------------------- installed list
@@ -772,6 +843,9 @@ def list_installed(apps_only: bool = True) -> list:
         pkgs.append(Pkg(name=fid.rsplit(".", 1)[-1], source="flatpak", app_id=fid, repo="flathub", installed=True, icon=fid))
     for p in windows_pkgs(True):
         pkgs.append(p)
+    for source in enabled_languages():
+        for name, version in sorted(language_listing(source, True).items()):
+            pkgs.append(Pkg(name=name, source=source, installed=True, version=version, repo=SOURCE_LABEL[source]))
     for repo, e in appimage.load().items():
         pkgs.append(Pkg(name=e.get("name", repo), title=e.get("name", repo), source="appimage", app_id=repo, repo="appimage.github.io",
                         version=e.get("version", ""), installed=True, icon=e.get("icon", "")))

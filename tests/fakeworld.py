@@ -20,6 +20,7 @@ CLASSES = {
     "nix": backends.NixBackend, "winget": backends.WingetBackend, "msstore": backends.MsStoreBackend,
     "choco": backends.ChocoBackend, "scoop": backends.ScoopBackend, "brew": backends.BrewBackend,
     "appimage": backends.AppImageBackend, "aur": backends.AurBackend,
+    "npm": backends.NpmBackend, "pnpm": backends.PnpmBackend, "pip": backends.PipBackend,
 }
 SHIPPED = resolver.PackageDB.load([resolver.DATA_PACKAGES])
 

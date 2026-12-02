@@ -93,6 +93,13 @@ Uninstall: `sudo pacman -R uni-pkg-git` on Arch. On other distributions: `rm -rf
 
 `uni` and `sunstore` are the same program; use whichever name you like.
 
+## Language packages (npm, pnpm, pip)
+
+Off until enabled (`uni enable npm`), and a plain name never resolves to them: name the source, as in
+`uni install --from npm typescript`. Nothing runs as root. npm and pnpm install global packages into
+folders you can write (`~/.local` when npm's own folder is the system's); pip uses pipx, or a virtual
+environment UNI owns, never the system Python. PyPI has no search service, so pip finds exact names only.
+
 ## Maintenance: options, update, queue, migration
 
 ```

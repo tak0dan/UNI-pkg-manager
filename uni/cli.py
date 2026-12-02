@@ -19,12 +19,14 @@ from .planner import Plan, PlanError
 from .render import (emit_json, format_entry, make_trace, read_log, record, search_table, warn,
                      write_transaction)
 from .repology import Repology
+from .sunshine_anim import spin
 from .transaction import UnsafeCommand, execute
 
 USAGE = """usage:
   uni install NAME...   uni remove NAME...   uni search TERM...
   uni detect            uni log [-n COUNT]
   uni cli ...           the same commands (also: uni-cli ...)
+  language packages only when named: uni install --from npm|pnpm|pip NAME
   (`sunstore` is the same program; pacman, apt, dnf, zypper, flatpak, winget, choco, scoop and brew
   syntax also work. The syntax and the spelling of a name only say which program you mean: the
   source comes from your priority list, unless you name one with --from SOURCE.)"""
@@ -250,8 +252,17 @@ def _run_passthrough(p: Passthrough, ctx: resolver.Context, cfg: dict) -> int:
 
 def _run_search(intent: Intent, ctx: resolver.Context, source: str | None) -> int:
     results: list[Candidate] = []
-    for term in intent.terms:
-        results.extend(resolver.search(term, ctx, source))
+    with spin("Searching the package sources", animate=not (intent.json_out or ctx.verbose)):
+        for term in intent.terms:
+            results.extend(resolver.search(term, ctx, source))
+    # a source that could not answer is not a source without matches
+    for message in dict.fromkeys(ctx.warnings):
+        warn(message)
+    ctx.warnings.clear()
+    for sid in ([source] if source else ctx.enabled_ids()):
+        note = getattr(ctx.backends.get(sid), "search_note", "")
+        if note:
+            warn(note)
     if intent.json_out:
         emit_json([asdict(c) | {"priority": ctx.priority(c.source), "enabled": ctx.enabled(c.source)}
                    for c in results])
@@ -278,7 +289,8 @@ def _report_resolution(d) -> None:
 
 def _run_transaction(intent: Intent, ctx: resolver.Context, cfg: dict) -> int:
     """draft -> choices -> plan -> run. Nothing changes before the plan is complete."""
-    d = planner.draft(intent, ctx)
+    with spin("Looking up the package", animate=not (intent.json_out or ctx.verbose)):
+        d = planner.draft(intent, ctx)
     _report_resolution(d)
     if not d.ok:
         for _, msg in d.failures:
@@ -459,6 +471,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         return EXIT_ERROR
 
     backends.TRACE = make_trace(verbose) if cfg["general"]["log"] or verbose else None
+    ctx.verbose = verbose
 
     # uni's own maintenance commands. `uni apt update` and `uni -Syu` never reach this.
     if syntax == "uni" and argv:

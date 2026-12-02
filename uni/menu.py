@@ -24,6 +24,9 @@ DESCRIPTIONS = {
     "nix": "Nix",
     "appimage": "AppImage",
     "brew": "Homebrew",
+    "npm": "npm (JavaScript tools)",
+    "pnpm": "pnpm (JavaScript tools)",
+    "pip": "pip (Python tools, via pipx or a private environment)",
 }
 
 

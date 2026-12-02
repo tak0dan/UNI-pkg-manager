@@ -78,7 +78,8 @@ SETTINGS = {
     "radius": (-1, _int_between(-1, MAX_RADIUS)),     # -1: the theme decides
     "opacity": (0, _int_between(0, 100)),            # 0: the theme decides; otherwise percent (40-100)
     "hierarchy": (list(ALL_SOURCES), _subset(KNOWN_SOURCES)),
-    "sources": (list(ALL_SOURCES), _subset(KNOWN_SOURCES)),
+    # language sources are listed, but off until ticked
+    "sources": ([s for s in ALL_SOURCES if s not in detect.LANGUAGE_SOURCES], _subset(KNOWN_SOURCES)),
     "interests": ([], _subset(_INTERESTS)),
     "start_page": ("home", _choice("home", "installed", "updates", "addons", "queue")),
     "show_sunshine_ad": (True, _bool),
@@ -107,7 +108,8 @@ def adopt_new_sources(cfg: dict) -> list:
     new = [s for s in ALL_SOURCES if isinstance(seen, list) and s not in seen]
     for key in ("sources", "hierarchy"):
         if isinstance(cfg.get(key), list):
-            cfg[key] = cfg[key] + [s for s in new if s not in cfg[key]]
+            cfg[key] = cfg[key] + [s for s in new if s not in cfg[key]
+                                   and not (key == "sources" and s in detect.LANGUAGE_SOURCES)]
     cfg["seen_sources"] = list(ALL_SOURCES)
     return new
 
@@ -196,6 +198,9 @@ def install_script(apps: list, windows: bool = WINDOWS) -> str:
                 lines.append(f"{command} " + " ".join(sorted(groups[source])))
         lines += [f"sudo snap install {ref}" for ref in sorted(groups.get("snap", []))]
         lines += [f"uni appimage install {ref}" for ref in sorted(groups.get("appimage", []))]
+        # through uni, which keeps these out of system folders
+        lines += [f"uni install --from {source} {ref}" for source in detect.LANGUAGE_SOURCES
+                  for ref in sorted(groups.get(source, []))]
     return "\n".join(lines) + "\n"
 
 
@@ -288,7 +293,11 @@ _APP_REF = {
     "appimage": r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*",
     "winget": r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}",
     "msstore": r"[A-Z0-9]{10,16}",
+    # no archive names: npm and pip would read them as files
+    "npm": r"(?!.*\.(?:tgz|tar|tar\.gz|tar\.bz2|tar\.xz|zip|whl|egg)$)(?:@[a-z0-9][a-z0-9._~-]{0,100}/)?[A-Za-z0-9][A-Za-z0-9._~-]{0,110}",
+    "pip": r"(?!.*\.(?:tgz|tar|tar\.gz|tar\.bz2|tar\.xz|zip|whl|egg)$)[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?",
 }
+_APP_REF["pnpm"] = _APP_REF["npm"]
 MAX_APPS = 3000
 
 

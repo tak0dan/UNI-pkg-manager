@@ -15,6 +15,8 @@ from __future__ import annotations
 import argparse
 import sys
 
+from ..sunshine_anim import fancy, spin
+
 NAMES = ("store", "catalog", "addons", "widgets", "news", "profile", "appimage", "winapps")
 
 
@@ -84,7 +86,12 @@ def _widgets(args) -> int:
 def _catalog(args) -> int:
     from . import backend, index
 
-    if args.action in ("refresh", "tick"):
+    if args.action == "refresh" and fancy():
+        said: list = []  # nothing may write while the graph moves: the messages follow it
+        with spin("Refreshing the catalogue"):
+            result = index.refresh(said.append, force=args.force)
+        print(*said, result, sep="\n")
+    elif args.action in ("refresh", "tick"):
         print(index.refresh(print, force=args.force) if args.action == "refresh" else index.tick(print))
     elif args.action == "status":
         for s in index.source_status():
@@ -157,7 +164,9 @@ def main(argv: list[str]) -> int:
     if args.command == "news":
         from . import news
 
-        for item in news.latest():
+        with spin("Reading the news"):
+            items = news.latest()
+        for item in items:
             print(f"{item['date']}  {item['source']:<15} {item['title']}\n            {item['url']}")
         return 0
     if args.command == "profile":
@@ -179,7 +188,8 @@ def main(argv: list[str]) -> int:
             print(f"unknown kind '{args.kind}'; see: uni addons kinds", file=sys.stderr)
             return 1
         try:
-            found, total = addons.browse(args.kind, args.search, size=20)
+            with spin("Asking the KDE Store"):
+                found, total = addons.browse(args.kind, args.search, size=20)
         except addons.AddonError as exc:
             print(str(exc), file=sys.stderr)
             return 1

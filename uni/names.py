@@ -245,7 +245,7 @@ class Honoured:
 
 
 # Sources whose command can name an exact version.
-CAN_PIN = frozenset({"pacman", "apt", "dnf", "zypper", "winget", "choco", "scoop"})
+CAN_PIN = frozenset({"pacman", "apt", "dnf", "zypper", "winget", "choco", "scoop", "npm", "pnpm", "pip"})
 
 
 def honour(spec: NameSpec, cand: Candidate, remove: bool = False) -> Honoured:
@@ -364,7 +364,7 @@ def honour(spec: NameSpec, cand: Candidate, remove: bool = False) -> Honoured:
 
 
 def _pinned(target: str, base: str, version: str, op: str, changes: dict) -> str:
-    if target in ("winget", "choco"):
+    if target in ("winget", "choco", "npm", "pnpm", "pip"):
         changes["pin"] = version  # passed as --version by the backend
         return base
     if target == "dnf":

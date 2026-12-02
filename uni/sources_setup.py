@@ -14,7 +14,7 @@ from . import backends, bootstrap, detect
 from .engine import system
 from .backends import Step
 
-TOGGLES_LINUX = ("flatpak", "snap", "aur", "nix", "appimage", "brew")
+TOGGLES_LINUX = ("flatpak", "snap", "aur", "nix", "appimage", "brew", *detect.LANGUAGE_SOURCES)
 TOGGLES_WINDOWS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap")
 
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
@@ -29,6 +29,14 @@ INSTALLERS = {
     "xbps": ["xbps-install", "-S"],
     "pkg": ["pkg", "install", "-y"],
 }
+# What each native manager calls the tools behind the language sources.
+LANGUAGE_PACKAGES = {
+    "npm": {"pacman": ["npm"], "apt": ["npm"], "dnf": ["npm"], "zypper": ["npm"], "xbps": ["nodejs"], "pkg": ["npm"]},
+    "pip": {"pacman": ["python-pip", "python-pipx"], "apt": ["python3-pip", "python3-venv"], "dnf": ["python3-pip"],
+            "zypper": ["python3-pip"], "xbps": ["python3-pip"], "pkg": ["python-pip"]},
+    "pnpm": {"pacman": ["pnpm"]},
+}
+
 # Managers uni has no backend for, usable on a system it does not know.
 OTHER_INSTALLERS = {"apk": ["apk", "add"], "eopkg": ["eopkg", "install"], "emerge": ["emerge", "--ask"]}
 
@@ -65,6 +73,8 @@ def installed(source: str, which=shutil.which) -> bool:
         return sys.platform != "win32"
     if source == "msstore":
         return sys.platform == "win32" and which("winget") is not None
+    if source in detect.LANGUAGE_SOURCES:
+        return any(which(t) for t in detect.LANGUAGE_TOOLS[source])
     if sys.platform == "win32" and source in ("flatpak", "snap"):
         return which("wsl") is not None and backends.run(["wsl", "-e", "which", source], timeout=20)[0] == 0
     if source == "aur":
@@ -165,6 +175,20 @@ def recipe(source: str, which=shutil.which) -> Setup:
         script = f"curl -fsSL {NIX_INSTALLER} | sh -s -- --daemon"
         return Setup(source, [Step(["sh", "-c", script], interactive=True)],
                      [f"Runs the official Nix installer from {NIX_INSTALLER}."])
+
+    if source in detect.LANGUAGE_SOURCES:
+        native = _native(which)
+        packages = LANGUAGE_PACKAGES[source].get(native)
+        if packages:
+            return Setup(source, [Step([*INSTALLERS[native], *packages], root=native != "pkg", interactive=True)])
+        if source == "pnpm" and which("npm"):
+            try:  # into a folder of the user's, like any other global npm package
+                steps = backends.NpmBackend().install([backends.Candidate("npm", "pnpm")], True)
+            except backends.BackendError as exc:
+                return Setup(source, notes=[str(exc)], manual=True)
+            return Setup(source, steps, ["Afterwards run `pnpm setup` once and open a new terminal."])
+        return Setup(source, notes=[f"Install {source} with this system's package manager, then enable it again."],
+                     manual=True)
 
     if source == "brew":
         return Setup(source, notes=["Install Homebrew with the steps on https://brew.sh, then enable it again."],

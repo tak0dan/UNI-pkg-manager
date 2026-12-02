@@ -11,7 +11,8 @@ from . import backends, config, configfile, detect
 
 # Providers a scan reports, per system; their order is detect.ordered.
 WINDOWS_PROVIDERS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap")
-LINUX_PROVIDERS = (*detect.NATIVE_SOURCES, "flatpak", "aur", "snap", "nix", "appimage", "brew")
+LINUX_PROVIDERS = (*detect.NATIVE_SOURCES, "flatpak", "aur", "snap", "nix", "appimage", "brew",
+                   *detect.LANGUAGE_SOURCES)
 
 
 @dataclass
