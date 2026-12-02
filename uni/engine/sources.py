@@ -376,6 +376,8 @@ def default_sources() -> list:
 
         return [Winget(), Flathub()] if unib.FlatpakBackend().available() else [Winget()]
     base = system.native()
+    if base == "pkg":                                    # nothing else runs on Android's libc
+        return [Native(base)]
     found = [Pacman(), Aur()] if base == "pacman" else [Native(base)] if base else []
     # Flathub is indexed even before Flatpak is installed on Arch, as before; elsewhere only when it is there.
     if base == "pacman" or shutil.which("flatpak"):

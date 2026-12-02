@@ -17,6 +17,7 @@ import sys
 from dataclasses import dataclass
 
 from .backends import Step
+from .detect import NATIVE_SOURCES
 
 POWERSHELL = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"]
 
@@ -27,7 +28,7 @@ SCOOP_SOURCE_URL = "https://get.scoop.sh"
 # Windows managers that can be installed from a source installer.
 WINDOWS_TARGETS = ("winget", "choco", "scoop")
 # Linux native managers. Missing ones can only be restored by the distribution, so they are manual.
-LINUX_TARGETS = ("pacman", "apt", "dnf", "zypper")
+LINUX_TARGETS = NATIVE_SOURCES
 TARGETS = WINDOWS_TARGETS + LINUX_TARGETS
 
 LINUX_MANUAL = {
@@ -39,6 +40,9 @@ LINUX_MANUAL = {
             "distribution's recovery media."),
     "zypper": ("openSUSE system without zypper. zypper is part of the base system: restore it from the "
                "openSUSE installer or rescue system."),
+    "xbps": ("Void-based system without xbps. xbps is part of the base system: restore it with the static "
+             "xbps tarball from voidlinux.org, or from a Void live image."),
+    "pkg": ("Termux without pkg. It is part of Termux itself: reinstall the Termux app or its bootstrap."),
 }
 
 

@@ -4,7 +4,7 @@ other systems pass their own description (tests/test_systems.py)."""
 from uni.engine import helper, system
 
 ARCH = {"ID": "arch"}
-_TOOLS = ("pacman", "flatpak", "snap")
+_TOOLS = ("pacman", "pacman-conf", "flatpak", "snap")
 
 
 def _tools(name):
@@ -22,5 +22,5 @@ def _pretend(real, takes_tools=True):
 system.native = _pretend(system.native)
 system.linux_sources = _pretend(system.linux_sources)
 system.available_sources = _pretend(system.available_sources)
-system.is_arch = _pretend(system.is_arch, takes_tools=False)
+system.family = _pretend(system.family, takes_tools=False)
 helper.system = lambda: ("pacman", False)

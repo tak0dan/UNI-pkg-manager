@@ -8,20 +8,27 @@ from __future__ import annotations
 
 import shutil
 
+from . import detect
 from .backends import NIX_FLAGS, WINGET_NOTHING_TO_DO, Backend, Step
 
-ORDER = ("pacman", "apt", "dnf", "zypper", "aur", "winget", "msstore", "choco", "scoop", "flatpak", "snap", "nix",
-         "brew")
 WINGET_AGREE = ["--accept-package-agreements", "--accept-source-agreements"]
 
 
-def sections(available: dict[str, Backend], yes: bool = False, only: list[str] | None = None
-             ) -> list[tuple[str, list[Step]]]:
-    """(source, steps) for every available manager, system packages first."""
+def sections(available: dict[str, Backend], yes: bool = False, only: list[str] | None = None,
+             native: str | None = None) -> list[tuple[str, list[Step]]]:
+    """(source, steps) for every available manager, system packages first.
+
+    Another distribution's manager is never part of "everything": it is updated only when `only`
+    names it (the caller then confirms it, see `foreign`).
+    """
+    if native is None:
+        from .engine import system
+
+        native = system.family() or detect.native_backend({}, set(available))
     y = lambda flag: [flag] if yes else []  # noqa: E731
     found: list[tuple[str, list[Step]]] = []
-    for sid in ORDER:
-        if sid not in available or (only and sid not in only):
+    for sid in detect.ordered(available, native):
+        if sid in ("paru", "yay") or (only and sid not in only) or (not only and detect.is_foreign(sid, native)):
             continue
         backend = available[sid]
         if sid == "pacman":
@@ -33,6 +40,12 @@ def sections(available: dict[str, Backend], yes: bool = False, only: list[str] |
                      Step(["apt", "upgrade", *y("-y")], True, interactive=not yes)]
         elif sid == "dnf":
             steps = [Step(["dnf", "upgrade", "--refresh", *y("-y")], True, interactive=not yes)]
+        elif sid == "xbps":
+            # xbps must be current before it can upgrade anything else
+            steps = [Step(["xbps-install", "-S", "-u", *y("-y"), "xbps"], True, interactive=not yes),
+                     Step(["xbps-install", "-S", "-u", *y("-y")], True, interactive=not yes)]
+        elif sid == "pkg":
+            steps = [Step(["pkg", "upgrade", *y("-y")], interactive=not yes)]
         elif sid == "zypper":
             flags = y("--non-interactive")
             steps = [Step(["zypper", *flags, "refresh"], True),
@@ -56,7 +69,8 @@ def sections(available: dict[str, Backend], yes: bool = False, only: list[str] |
             steps = [Step(["nix", *NIX_FLAGS, "profile", "upgrade", "--all"])]
         found.append((sid, steps))
     # An AUR helper without its own backend entry still has packages to update.
-    if "aur" not in available and "pacman" in available and (not only or "aur" in only):
+    if "aur" not in available and "pacman" in available and (only and "aur" in only
+                                                             or not only and native == "pacman"):
         helper = next((h for h in ("paru", "yay") if shutil.which(h)), None)
         if helper:
             at = next(i for i, (s, _) in enumerate(found) if s == "pacman") + 1 if found else 0

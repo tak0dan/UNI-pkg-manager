@@ -31,7 +31,7 @@ MIN_INTERVAL = 1.0  # Repology asks clients for at most one request per second
 # ecosystem -> the repositories that describe it (newest first)
 REPOS = {
     "pacman": ("arch",), "apt": ("debian_13", "ubuntu_24_04"), "dnf": ("fedora_43", "fedora_42"),
-    "zypper": ("opensuse_tumbleweed",), "brew": ("homebrew",), "cask": ("homebrew_casks",),
+    "zypper": ("opensuse_tumbleweed",), "xbps": ("void_x86_64",), "pkg": ("termux",), "brew": ("homebrew",), "cask": ("homebrew_casks",),
     "scoop": ("scoop",), "choco": ("chocolatey",), "nix": ("nix_unstable",),
 }
 BY_SRCNAME = frozenset({"homebrew", "homebrew_casks", "nix_unstable"})

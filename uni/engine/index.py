@@ -479,7 +479,8 @@ def category(cats: list, prefixes: list = (), limit: int = 60) -> list:
             wanted.append("(p.is_app=1 AND (" + " OR ".join("(',' || p.cats || ',') LIKE ?" for _ in cats) + "))")
             args += [f"%,{c},%" for c in cats]
         if prefixes:
-            wanted.append("(p.source IN ('pacman','apt','dnf','zypper') AND (" + " OR ".join("p.name_l LIKE ?" for _ in prefixes) + "))")
+            native = ",".join(f"'{s}'" for s in identity.NATIVE)
+            wanted.append(f"(p.source IN ({native}) AND (" + " OR ".join("p.name_l LIKE ?" for _ in prefixes) + "))")
             args += [x + "%" for x in prefixes]
         sql = (f"{_SEL} LEFT JOIN identities i ON i.gen=? AND i.ident=m.ident WHERE ({' OR '.join(wanted)}) "
                "ORDER BY (p.icon<>'') DESC, COALESCE(i.count,1) DESC, p.pop DESC, length(p.name_l), p.name_l LIMIT ?")

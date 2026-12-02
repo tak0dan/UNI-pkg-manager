@@ -13,6 +13,7 @@ from . import __version__, backends, config, detect, frontends, planner, resolve
 from .appstream import LazyAppStream
 from .backends import Step
 from .frontends import ParseCtx
+from .names import foreign_manager
 from .model import Candidate, Intent, Invalid, Passthrough
 from .planner import Plan, PlanError
 from .render import (emit_json, format_entry, make_trace, read_log, record, search_table, warn,
@@ -103,7 +104,11 @@ def build_context(cfg: dict) -> tuple[resolver.Context, detect.Host]:
 
 def _detect(ctx: resolver.Context, host: detect.Host, json_out: bool) -> int:
     enabled = [{"source": s, "priority": ctx.priority(s)} for s in ctx.enabled_ids()]
+    from .engine import system
+
     info = {
+        "platform": detect.platform_name(),
+        "is_android": system.is_android(),
         "os": host.pretty,
         "id": host.os_id,
         "id_like": host.os_like,
@@ -222,10 +227,13 @@ def _run_log(count: int) -> int:
 
 
 def _run_passthrough(p: Passthrough, ctx: resolver.Context, cfg: dict) -> int:
-    backend = ctx.backends.get(p.backend)
+    backend = ctx.backends.get("pkg" if (p.backend, ctx.native) == ("apt", "pkg") else p.backend)  # Termux
     if backend is None:
         warn(f"'{p.backend}' is not available on this system")
         return EXIT_ERROR
+    if not (p.read_only or p.dry_run) and not confirm_foreign(
+            [backend.id] if foreign_manager(backend.id, ctx.native) else [], p.allow_foreign):
+        return EXIT_REFUSED
     step = Step(p.argv, root=backend.needs_root and not p.read_only, label=p.syntax)
     run_cfg = cfg
     if p.read_only:  # queries change nothing, so no snapshot is taken

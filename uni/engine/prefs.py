@@ -13,6 +13,7 @@ import os
 import re
 import sys
 
+from .. import detect
 from . import categories, system
 from . import themes_extra
 
@@ -21,7 +22,7 @@ SUNSHINE_SITE = "https://tak0dan.github.io/sunshineos-site/"
 SUNSHINE_GITHUB = "https://github.com/tak0dan/SunshineOS"
 ALL_SOURCES = system.available_sources()   # what this computer can use: its base and the managers found on it
 # Every source there is. Saved settings may name any of them, so nothing is lost when a tool is missing for a while.
-KNOWN_SOURCES = ALL_SOURCES if WINDOWS else ("aur", "pacman", "apt", "dnf", "zypper", "flatpak", "appimage", "snap", "wine")
+KNOWN_SOURCES = ALL_SOURCES if WINDOWS else (*system.NATIVE_SOURCES, *detect.STORE_ORDER)
 DEFAULT_RADIUS = 12
 FILE_ONLY = ("show_sunshine_ad",)       # only editing the configuration file changes these
 MAX_RADIUS = 24
@@ -136,7 +137,11 @@ def clean_settings(data: dict) -> dict:
 def hierarchy(cfg: dict) -> tuple:
     """Every source of this system in the user's order of preference."""
     chosen = get(cfg, "hierarchy") if "hierarchy" in cfg else []
-    return tuple(chosen) + tuple(s for s in ALL_SOURCES if s not in chosen)
+    every = tuple(chosen) + tuple(s for s in ALL_SOURCES if s not in chosen)
+    if WINDOWS:
+        return every
+    # settings brought from another computer cannot put its manager above this one's
+    return tuple(detect.foreign_last(every, system.family() or system.native()))
 
 
 def reset(cfg: dict) -> None:
@@ -185,6 +190,7 @@ def install_script(apps: list, windows: bool = WINDOWS) -> str:
         lines = ["#!/bin/sh", "# Reinstall my apps (made by Sunshine Store). Review it before running."]
         for source, command in (("pacman", "sudo pacman -S --needed"), ("aur", "paru -S --needed"),
                                 ("apt", "sudo apt install"), ("dnf", "sudo dnf install"), ("zypper", "sudo zypper install"),
+                                ("xbps", "sudo xbps-install -S"), ("pkg", "pkg install"),
                                 ("flatpak", "flatpak install flathub")):
             if groups.get(source):
                 lines.append(f"{command} " + " ".join(sorted(groups[source])))
@@ -275,6 +281,8 @@ _APP_REF = {
     "apt": r"[a-z0-9][a-z0-9.+-]{0,127}",
     "dnf": r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}",
     "zypper": r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}",
+    "xbps": r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}",
+    "pkg": r"[a-z0-9][a-z0-9.+-]{0,127}",
     "snap": r"[a-z0-9][a-z0-9-]{0,63}",
     "flatpak": r"[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}",
     "appimage": r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*",

@@ -2,7 +2,7 @@
 """The only part of UNI that runs as root. Started through pkexec.
 
 It takes one JSON argument naming package operations and runs them with the system's native manager
-(pacman, apt, dnf or zypper, decided here from /etc/os-release and never by the caller) and snap.
+(pacman, apt, dnf, zypper or xbps, decided here from /etc/os-release and never by the caller) and snap.
 Because polkit may keep the user's authorisation for a few minutes (auth_admin_keep), this
 program accepts as little as possible: fixed operations, plain package names, absolute paths
 to the tools, no files, no addresses, no extra options.
@@ -21,9 +21,12 @@ PACMAN = "/usr/bin/pacman"
 APT = "/usr/bin/apt-get"
 DNF = "/usr/bin/dnf"
 ZYPPER = "/usr/bin/zypper"
+XBPS_INSTALL = "/usr/bin/xbps-install"
+XBPS_REMOVE = "/usr/bin/xbps-remove"
 OS_RELEASE = "/etc/os-release"
 BASES = (("pacman", ("arch",)), ("apt", ("debian", "ubuntu")), ("dnf", ("fedora", "rhel", "centos")),
-         ("zypper", ("suse", "sles", "opensuse")))
+         ("zypper", ("suse", "sles", "opensuse")),
+         ("xbps", ("void",)))
 SNAP = "/usr/bin/snap"
 NAME = re.compile(r"[a-zA-Z0-9@_+][a-zA-Z0-9@._+-]{0,127}")
 LISTS = ("remove", "install", "snap_remove", "snap_install")
@@ -77,6 +80,13 @@ def native_commands(base: tuple, remove: list, upgrade: bool, install: list) -> 
             out.append([DNF, "upgrade", "--refresh", "-y"])
         if install:
             out.append([DNF, "install", "-y", "--", *install])
+    elif manager == "xbps":
+        if remove:
+            out.append([XBPS_REMOVE, "-y", "--", *remove])
+        if upgrade:  # xbps has to be current before it upgrades anything else
+            out += [[XBPS_INSTALL, "-S", "-u", "-y", "xbps"], [XBPS_INSTALL, "-S", "-u", "-y"]]
+        if install:
+            out.append([XBPS_INSTALL, "-S", "-y", "--", *install])
     else:
         quiet = [ZYPPER, "--non-interactive"]
         if remove:

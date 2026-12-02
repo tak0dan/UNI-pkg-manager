@@ -1,5 +1,6 @@
 #!/bin/sh
-# UNI installer for Linux systems that are not based on Arch (Debian, Ubuntu, Fedora, openSUSE...).
+# UNI installer for Linux systems that are not based on Arch (Debian, Ubuntu, Fedora, openSUSE, Void...) and for
+# Termux on Android.
 #
 #   curl -fsSL https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.sh | sh
 #
@@ -30,15 +31,20 @@ main() {
             debian|ubuntu) base=apt ;;
             fedora|rhel|centos) base=dnf ;;
             suse|sles|opensuse*) base=zypper ;;
+            void) base=xbps ;;
         esac
         [ -n "$base" ] && break
     done
+    # Termux has no os-release; its programs live in $PREFIX and are never installed as root
+    case ${ids:-}:${PREFIX:-} in
+        :*com.termux*) base=pkg; bin=$PREFIX/bin ;;
+    esac
     if [ "$base" = pacman ] && [ -z "${UNI_FORCE:-}" ]; then
         die "this is an Arch-based system: install from the AUR instead (paru -S sunshine-store)"
     fi
     if [ -z "$base" ]; then
-        for tool in apt-get dnf zypper; do
-            command -v $tool >/dev/null 2>&1 && { base=${tool%-get}; break; }
+        for tool in apt-get dnf zypper xbps-install; do
+            command -v $tool >/dev/null 2>&1 && { base=${tool%-get}; base=${base%-install}; break; }
         done
     fi
     say "System base: ${base:-unknown}"
@@ -63,6 +69,10 @@ main() {
                 need bsdtar bsdtar; need pkexec polkit ;;
         zypper) find_python >/dev/null || wanted="python311 python311-pip"
                 need bsdtar bsdtar; need pkexec polkit ;;
+        xbps)   find_python >/dev/null || wanted="python3 python3-pip"
+                need bsdtar bsdtar; need pkexec polkit ;;
+        pkg)    find_python >/dev/null || wanted="python"
+                need bsdtar bsdtar ;;
     esac
     if [ -n "$wanted" ]; then
         say "Installing missing system packages:$wanted"
@@ -74,6 +84,8 @@ main() {
             apt)    as_root apt-get update; as_root apt-get install $yes $wanted <"$tty" ;;
             dnf)    as_root dnf install $yes $wanted <"$tty" ;;
             zypper) as_root zypper $quiet install $wanted <"$tty" ;;
+            xbps)   as_root xbps-install -S $yes $wanted <"$tty" ;;
+            pkg)    pkg install $yes $wanted <"$tty" ;;
         esac
     fi
     # openSUSE Tumbleweed ships pkexec in a package of its own; elsewhere it came with polkit above

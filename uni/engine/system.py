@@ -15,46 +15,53 @@ import sys
 
 from .. import __version__, detect
 
-NATIVE_SOURCES = ("pacman", "apt", "dnf", "zypper")
-NATIVE_TOOLS = {"pacman": ("pacman",), "apt": ("apt-get", "apt-cache", "dpkg-query"), "dnf": ("dnf", "rpm"),
-                "zypper": ("zypper", "rpm")}
+NATIVE_SOURCES = detect.NATIVE_SOURCES
 WINDOWS_SOURCES = ("winget", "msstore", "flatpak")
 AUR_HELPERS = ("paru", "yay")
 
 
+def is_android() -> bool:
+    """For front ends: the device runs Android (the store defaults to its mobile interface there)."""
+    return detect.is_android()
+
+
+def platform_facts(os_release: dict | None = None, which=shutil.which) -> dict:
+    """What this computer is. `platform` is windows, macos, android or linux; `termux` says uni runs in
+    Termux itself rather than in a distribution (which, on a phone, is still `is_android`)."""
+    release = detect.read_os_release() if os_release is None else os_release
+    return {"platform": detect.platform_name(), "is_android": is_android(), "termux": detect.is_termux(release),
+            "distro": release.get("ID", ""), "native": native(release, which)}
+
+
 def native(os_release: dict | None = None, which=shutil.which) -> str:
     """The native manager to use, or "" when there is none the store can drive."""
-    if sys.platform == "win32":
+    if sys.platform in ("win32", "darwin"):
         return ""
     release = detect.read_os_release() if os_release is None else os_release
-    have = lambda name: all(which(tool) for tool in NATIVE_TOOLS[name])  # noqa: E731
-    family = detect.family_of(release)
-    if family in NATIVE_SOURCES:
-        return family if have(family) else ""
-    # An unknown base: use the one there is. pacman comes last because of the name clash.
-    return next((name for name in ("apt", "dnf", "zypper", "pacman") if have(name)), "")
+    return detect.native_manager(release, lambda name: detect.tools_present(name, which)) or ""
+
+
+def family(os_release: dict | None = None) -> str:
+    """The manager this system was made for, installed or not; "" for a system uni does not know."""
+    release = detect.read_os_release() if os_release is None else os_release
+    return detect.family_of(release) or ""
 
 
 def is_arch(os_release: dict | None = None) -> bool:
-    release = detect.read_os_release() if os_release is None else os_release
-    return sys.platform != "win32" and detect.family_of(release) == "pacman"
+    return family(os_release) == "pacman"
 
 
 def linux_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
-    """Sources to offer, in the default order. AppImage and Windows programs (Wine) need no manager."""
-    base = native(os_release, which)
-    found = []
+    """Sources to offer, in the default order: the native manager first. AppImage and Windows programs
+    (Wine) need no manager, but neither runs in Termux."""
+    release = detect.read_os_release() if os_release is None else os_release
+    base = native(release, which)
+    if detect.is_termux(release):
+        return (base,) if base else ()
+    found = {"appimage", "wine"} | {name for name in ("flatpak", "snap") if which(name)}
     if base == "pacman":
-        found += ["aur", "pacman"]                     # the AUR can be searched without a helper
-    elif base:
-        found.append(base)
-    if which("flatpak"):
-        found.append("flatpak")
-    found.append("appimage")
-    if which("snap"):
-        found.append("snap")
-    found.append("wine")
-    return tuple(found)
+        found.add("aur")                               # the AUR can be searched without a helper
+    return ((base,) if base else ()) + tuple(s for s in detect.STORE_ORDER if s in found)
 
 
 def available_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
@@ -67,7 +74,7 @@ def record_path() -> str:
 
 
 def snapshot(os_release: dict | None = None, which=shutil.which) -> dict:
-    return {"version": __version__, "native": native(os_release, which), "sources": list(available_sources(os_release, which)),
+    return {"version": __version__, **platform_facts(os_release, which), "sources": list(available_sources(os_release, which)),
             "aur_helper": next((h for h in AUR_HELPERS if which(h)), "")}
 
 

@@ -38,6 +38,7 @@ def warn(msg: str) -> None:
 
 SOURCE_STYLE = {
     "pacman": "bold cyan", "apt": "bold green", "dnf": "bold blue", "zypper": "bold green",
+    "xbps": "bold green", "pkg": "bold green",
     "flatpak": "bold magenta", "snap": "bold yellow", "aur": "bold red",
     "brew": "bold yellow",
 }

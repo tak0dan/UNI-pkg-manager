@@ -20,7 +20,7 @@ Everything an app store does lives here, in `uni.engine`, with no window needed:
 
 | | |
 |---|---|
-| Catalogue and search | an instant local index: the distribution's repositories (pacman, apt, dnf or zypper), AUR, Flathub, AppImage; on Windows, winget's index (Microsoft Store searched live) |
+| Catalogue and search | an instant local index: the distribution's repositories (pacman, apt, dnf, zypper, xbps or Termux's pkg), AUR, Flathub, AppImage; on Windows, winget's index (Microsoft Store searched live) |
 | Categories | 12 categories, 69 subcategories, from the freedesktop.org menu specification |
 | Add-ons | themes, icons, cursors, wallpapers, widgets and more from the KDE Store, unpacked safely |
 | Widgets | list, turn on and off: KDE Plasma, Xfce panel plugins, GNOME extensions, Windows widget programs, Conky and Windfall |
@@ -73,7 +73,9 @@ that are missing, and adds the small root helper for your base. Run the same lin
 Set `UNI_YES=1` for an unattended installation. Needs Python 3.11 or newer.
 
 Which sources you get depends on the system's base and on the managers it really has: the native one
-(pacman with the AUR, apt, dnf or zypper), plus Flatpak and Snap when installed, AppImage and Wine.
+(pacman with the AUR, apt, dnf, zypper, xbps, or `pkg` in Termux, which offers nothing else), plus Flatpak and Snap when
+installed, AppImage and Wine. The system's own manager always comes first; another distribution's manager that happens to
+be installed comes last and never runs without a confirmation of its own (`uni update` leaves it alone).
 A `pacman` command on a Debian system (the game) is not mistaken for a package manager.
 
 Check it works:
@@ -120,7 +122,7 @@ existing copy: close the program first and back up anything you cannot lose.
 
 Implemented:
 
-- Backends: pacman, AUR (via paru/yay), apt, dnf, zypper, flatpak, snap, nix, AppImage, winget,
+- Backends: pacman, AUR (via paru/yay), apt, dnf, zypper, xbps, Termux pkg, flatpak, snap, nix, AppImage, winget,
   the Microsoft Store (winget's msstore source; ranked after winget and before Flatpak),
   Chocolatey, Scoop.
 - uni's own syntax: `install`, `remove`, `search`, `detect`, `log`. Foreign syntaxes: apt,
@@ -151,7 +153,7 @@ uni log                 [-n COUNT]
 
 - Syntax: `uni -S steam` and `uni apt install steam` pick the syntax from the first word.
   `--as SYNTAX` forces one; a symlink named `uni-<syntax>` does the same.
-- Sources: `--flatpak`, `--aur`, `--snap`, `--pacman`, `--apt`, `--dnf`, `--zypper`, `--native`
+- Sources: `--flatpak`, `--aur`, `--snap`, `--pacman`, `--apt`, `--dnf`, `--zypper`, `--xbps`, `--pkg`, `--native`
   are shorthand for `--from <source>`. `--from` is exclusive: nothing falls back.
 - `--with <source>` (or `--with=<source>`) is the same as `--from`, and reads well after a
   native command: `uni -S steam --with flatpak` installs Steam from Flatpak.

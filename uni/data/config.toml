@@ -2,6 +2,8 @@
 
 [sources]
 # Lower priority number = preferred. "native" is your distro's own manager.
+# Another distribution's manager (apt on Fedora, dnf on Debian, ...) always ranks below every
+# other source, and running it needs a confirmation of its own.
 native  = { enabled = true,  priority = 1 }
 # Windows: winget is the native manager. The Microsoft Store comes right after it.
 msstore = { enabled = true,  priority = 2 }

@@ -12,6 +12,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 
+from .. import detect
 from . import native, system
 from . import actions
 from . import appimage
@@ -40,7 +41,7 @@ DEFAULT_ORDER = SOURCES                    # already in the preferred order for 
 def source_order(cfg: dict) -> tuple:
     """The user's hierarchy; settings saved before 0.6 named one of three fixed orders."""
     if "hierarchy" not in cfg and cfg.get("order") in ORDERS and not WINDOWS:
-        return ORDERS[cfg["order"]]
+        return tuple(detect.foreign_last(ORDERS[cfg["order"]], system.family() or system.native()))
     return prefs.hierarchy(cfg)
 VARIANT_SUFFIXES = index.SUFFIXES
 AUR_RPC = "https://aur.archlinux.org/rpc/v5"
@@ -248,8 +249,7 @@ def _run(cmd, timeout=45) -> str:
     if WINDOWS:
         return actions.unib.run(cmd, timeout)[1]
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
-                              env={"LC_ALL": "C", "PATH": "/usr/bin:/bin:/usr/local/bin"}).stdout
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=detect.query_env()).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
 
@@ -616,7 +616,7 @@ def run_command_for(p: Pkg) -> str:
             paths = _run(["pacman", "-Ql", p.name]).splitlines()
         for line in paths:
             parts = line.split(" ", 1)
-            if len(parts) == 2 and parts[1].startswith("/usr/bin/") and not parts[1].endswith("/"):
+            if len(parts) == 2 and parts[1].startswith(detect.prefix() + "/bin/") and not parts[1].endswith("/"):
                 return os.path.basename(parts[1])
     return p.name
 
@@ -634,6 +634,10 @@ def command_for(p: Pkg, remove: bool = False) -> str:
         return f"sudo snap {'remove' if remove else 'install'} {p.name}"
     if p.source in ("apt", "dnf", "zypper"):
         return f"sudo {p.source} {'remove' if remove else 'install'} {p.name}"
+    if p.source == "xbps":
+        return f"sudo xbps-{'remove' if remove else 'install -S'} {p.name}"
+    if p.source == "pkg":
+        return f"pkg {'uninstall' if remove else 'install'} {p.name}"
     if p.source == "pacman":
         return f"sudo pacman -{'Rns' if remove else 'S'} {p.name}"
     if p.source == "aur":
@@ -754,7 +758,8 @@ def list_installed(apps_only: bool = True) -> list:
         elif kind:
             for name, path in native.owners(kind, list(entries)).items():
                 icons.setdefault(name, entries.get(path, ""))
-        names = [n for n in sorted(explicit) if n in icons]
+        # Android has no desktop entries, so there every package the user chose is listed
+        names = [n for n in sorted(explicit) if n in icons or kind == "pkg"]
     else:
         names = sorted(explicit)
     pkgs = []

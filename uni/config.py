@@ -7,24 +7,16 @@ import os
 import tomllib
 from pathlib import Path
 
+from .detect import PRIORITY
+
 SYNTAXES = ("uni", "apt", "dnf", "pacman", "zypper", "flatpak", "winget", "choco", "scoop", "brew")
 ROUTABLE = tuple(s for s in SYNTAXES if s != "uni")
 MODES = ("translate", "route")
 
+# Off until the user switches them on; the order is detect.PRIORITY.
+_ON = frozenset({"native", "msstore", "flatpak"})  # msstore only exists on Windows
 DEFAULTS: dict = {
-    "sources": {
-        "native": {"enabled": True, "priority": 1},
-        # msstore only exists on Windows, where it ranks right after winget and before flatpak
-        "msstore": {"enabled": True, "priority": 2},
-        "flatpak": {"enabled": True, "priority": 3},
-        "snap": {"enabled": False, "priority": 4},
-        "aur": {"enabled": False, "priority": 5},
-        "nix": {"enabled": False, "priority": 6},
-        "choco": {"enabled": False, "priority": 7},
-        "scoop": {"enabled": False, "priority": 7},
-        "appimage": {"enabled": False, "priority": 8},
-        "brew": {"enabled": False, "priority": 9},
-    },
+    "sources": {name: {"enabled": name in _ON, "priority": number} for name, number in PRIORITY.items()},
     "pins": {},
     "syntax": {"mode": "translate", "route": [], "notice": True},
     "safety": {"snapper": True},

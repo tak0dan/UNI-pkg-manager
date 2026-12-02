@@ -670,7 +670,7 @@ Package: yaddon
 
 class ForeignManagerTests(unittest.TestCase):
     def ctx(self):
-        return world("pacman", ["apt", "pacman"], {"apt": ["firefox"], "pacman": ["firefox"]})
+        return world("pacman", ["apt", "pacman"], {"apt": ["firefox"], "pacman": []})
 
     def test_plan_warns(self):
         _, _, plan = run(self.ctx(), "uni install firefox -y")

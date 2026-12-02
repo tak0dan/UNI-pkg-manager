@@ -9,10 +9,9 @@ from pathlib import Path
 
 from . import backends, config, configfile, detect
 
-# Order of the providers on Windows: winget is always first.
-# winget first, then the Microsoft Store; both come before anything that runs through WSL.
+# Providers a scan reports, per system; their order is detect.ordered.
 WINDOWS_PROVIDERS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap")
-LINUX_PROVIDERS = ("pacman", "apt", "dnf", "zypper", "flatpak", "aur", "snap", "nix", "appimage", "brew")
+LINUX_PROVIDERS = (*detect.NATIVE_SOURCES, "flatpak", "aur", "snap", "nix", "appimage", "brew")
 
 
 @dataclass
@@ -28,7 +27,8 @@ def scan(cfg: dict) -> Scan:
     host = detect.probe(set(available))
     windows = sys.platform == "win32"
     order = WINDOWS_PROVIDERS if windows else LINUX_PROVIDERS
-    present = [p for p in order if p in available and (p != "appimage" or not windows)]
+    present = detect.ordered((p for p in order if p in available and (p != "appimage" or not windows)),
+                             host.native)
     pretty = host.pretty
     if windows:
         import platform

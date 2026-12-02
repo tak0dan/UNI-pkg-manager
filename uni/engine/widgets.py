@@ -22,6 +22,8 @@ import subprocess
 import sys
 from dataclasses import dataclass
 
+from . import system
+
 HOME = os.path.expanduser("~")
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,127}$")
 
@@ -200,8 +202,9 @@ class Xfce(Backend):
         have = {w.id for w in found.values()}
         for package in XFCE_PACKAGES:
             short = package.removeprefix("xfce4-").removesuffix("-plugin")
-            installed = short in have or self.run(["pacman", "-Qq", package])[0] == 0
-            if not installed and self.which("pacman"):
+            arch = system.is_arch() and self.which("pacman")  # these are Arch's package names
+            installed = short in have or bool(arch) and self.run(["pacman", "-Qq", package])[0] == 0
+            if not installed and arch:
                 found[package] = Widget(package, short.replace("-", " ").title(), "Panel plugin from the repositories",
                                         installed=False, package=("pacman", package), can_enable=False, can_disable=False)
         return sorted(found.values(), key=lambda w: (not w.installed, w.name.lower()))
@@ -264,6 +267,10 @@ class Programs(Backend):
         out = []
         for widget_id, name, about, command, package, _winget in PROGRAMS:
             installed = self.which(command) is not None
+            if package[0] in ("pacman", "aur") and not system.is_arch():
+                # the same name in this system's own repositories; the AUR has no equivalent elsewhere
+                base = system.native()
+                package = (base, package[1]) if base and package[0] == "pacman" else None
             out.append(Widget(widget_id, name, about, installed, os.path.exists(self.autostart(widget_id)) if installed else None,
                               None if installed else package, installed, installed, launch=command))
         return out
@@ -271,7 +278,7 @@ class Programs(Backend):
     def enable(self, widget_id):
         widget = self.find(widget_id)
         if not widget.installed:
-            raise WidgetError(f"Install {widget.package[1]} first.")
+            raise WidgetError(f"Install {widget.package[1] if widget.package else widget.name} first.")
         path = self.autostart(widget.id)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:

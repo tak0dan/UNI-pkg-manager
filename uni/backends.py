@@ -20,6 +20,7 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from . import detect
 from .model import Candidate
 
 AUR_RPC = "https://aur.archlinux.org/rpc/v5"
@@ -120,7 +121,12 @@ class Backend:
         self.options = options or {}
 
     def available(self) -> bool:
-        return sys.platform in self.platforms and shutil.which(self.binary) is not None
+        if detect.os_platform() not in self.platforms:
+            return False
+        # a system manager needs all its tools, not just a command of its name
+        if self.id in detect.MANAGERS and not detect.tools_present(self.id):
+            return False
+        return shutil.which(self.binary) is not None
 
     def query(self, name: str) -> list[Candidate]:
         """Exact-name lookup. Used for live verification of resolved names."""
@@ -260,6 +266,9 @@ class AptBackend(Backend):
     needs_root = True
     remove_flags = frozenset({"purge"})
 
+    def available(self):
+        return not detect.is_termux() and super().available()  # in Termux the `pkg` backend is apt
+
     def query(self, name):
         rc, out = run(["apt-cache", "show", "--no-all-versions", name])
         if rc:
@@ -364,6 +373,75 @@ class ZypperBackend(Backend):
     def remove(self, cands, yes, flags=frozenset()):
         flags_ = ["--non-interactive"] if yes else []
         return [Step(["zypper", *flags_, "remove", *[c.arg for c in cands]], True)]
+
+
+class PkgBackend(AptBackend):
+    """Termux on Android: apt's databases, driven through `pkg`, and never as root."""
+
+    id = "pkg"
+    binary = "pkg"
+    needs_root = False
+
+    def available(self):
+        return detect.is_termux() and Backend.available(self)
+
+    def install(self, cands, yes):
+        return [Step(["pkg", "install", *_yes("-y", yes), *[c.arg for c in cands]])]
+
+    def remove(self, cands, yes, flags=frozenset()):
+        argv = ["apt", "purge"] if "purge" in flags else ["pkg", "uninstall"]
+        return [Step([*argv, *_yes("-y", yes), *[c.arg for c in cands]])]
+
+
+def split_pkgver(pkgver: str) -> tuple[str, str]:
+    """"gtk+3-3.24.1_2" -> ("gtk+3", "3.24.1_2")."""
+    name, _, version = pkgver.rpartition("-")
+    return (name, version) if name else (pkgver, "")
+
+
+def parse_xbps_search(out: str) -> list[tuple[bool, str, str, str]]:
+    """(installed, name, version, description) from `xbps-query -Rs` lines: "[*] name-1.0_1  text"."""
+    rows = []
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) >= 2 and parts[0] in ("[*]", "[-]"):
+            rows.append((parts[0] == "[*]", *split_pkgver(parts[1]), parts[2].strip() if len(parts) > 2 else ""))
+    return rows
+
+
+class XbpsBackend(Backend):
+    """Void Linux."""
+
+    id = "xbps"
+    binary = "xbps-install"
+    native = True
+    needs_root = True
+    remove_flags = frozenset({"cascade"})
+
+    def query(self, name):
+        rc, out = run(["xbps-query", "-R", name])
+        if rc:
+            return []
+        info = _fields(out)
+        if info.get("pkgname") != name:
+            return []
+        return [Candidate(self.id, name, split_pkgver(info.get("pkgver", ""))[1], info.get("short_desc", ""),
+                          url=info.get("homepage", ""))]
+
+    def search(self, term):
+        _, out = run(["xbps-query", "-R", "-s", term])
+        return [Candidate(self.id, name, version, desc) for _, name, version, desc in parse_xbps_search(out)]
+
+    def installed(self, ref):
+        return run(["xbps-query", ref])[0] == 0
+
+    def install(self, cands, yes):
+        # 17 (EEXIST): the package is already installed
+        return [Step(["xbps-install", "-S", *_yes("-y", yes), *[c.arg for c in cands]], True, ok_codes=(17,))]
+
+    def remove(self, cands, yes, flags=frozenset()):
+        return [Step(["xbps-remove", *_yes("-R", "cascade" in flags), *_yes("-y", yes), *[c.arg for c in cands]],
+                     True)]
 
 
 class WslCapable(Backend):
@@ -834,7 +912,7 @@ class AppImageBackend(Backend):
 
 REGISTRY: dict[str, type[Backend]] = {
     cls.id: cls
-    for cls in (PacmanBackend, AptBackend, DnfBackend, ZypperBackend, FlatpakBackend, SnapBackend,
+    for cls in (PacmanBackend, AptBackend, DnfBackend, ZypperBackend, XbpsBackend, PkgBackend, FlatpakBackend, SnapBackend,
                 NixBackend, AppImageBackend, AurBackend, ParuBackend, YayBackend, WingetBackend, MsStoreBackend, ChocoBackend, ScoopBackend,
                 BrewBackend)
 }

@@ -25,11 +25,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import appstream as appstream_mod
+from . import detect
 from . import names as names_mod
 from .backends import Backend, BackendError
 from .identify import Identity, identify, match_key
 from .model import Candidate
-from .names import NameSpec, ecosystem, honour, parse_name, safe_ref
+from .names import NameSpec, ecosystem, foreign_manager, honour, parse_name, safe_ref
 from .repology import REPOS, Repology, _VARIANT
 
 DATA_PACKAGES = Path(__file__).parent / "data" / "packages.toml"
@@ -38,7 +39,7 @@ EXIT_NOT_FOUND = 3
 EXIT_REFUSED = 4
 
 # Repositories whose package metadata (here: the homepage field) passes a review.
-REVIEWED = frozenset({"pacman", "apt", "dnf", "zypper", "brew"})
+REVIEWED = frozenset({"pacman", "apt", "dnf", "zypper", "xbps", "pkg", "brew"})
 MAX_SUGGESTIONS = 8
 
 
@@ -208,18 +209,23 @@ class Context:
     def priority(self, sid: str) -> int:
         return self._source_cfg(sid).get("priority", 99)
 
+    def rank(self, sid: str) -> tuple[bool, int]:
+        """Another system's manager ranks below every other source, whatever number it was given."""
+        return foreign_manager(sid, self.native), self.priority(sid)
+
     def enabled(self, sid: str) -> bool:
         return sid in self.backends and bool(self._source_cfg(sid).get("enabled"))
 
     def enabled_ids(self) -> list[str]:
-        return sorted((s for s in self.backends if self.enabled(s)), key=self.priority)
+        return sorted((s for s in self.backends if self.enabled(s)), key=self.rank)
 
     def pin_for(self, term: str) -> str | None:
         pin = self.cfg["pins"].get(term)
         return self.concrete(pin) if pin else None
 
     def available_ids(self) -> list[str]:
-        return sorted(self.backends, key=lambda s: (self.enabled(s) is False, self.priority(s)))
+        return sorted(detect.ordered(self.backends, self.native),
+                      key=lambda s: (foreign_manager(s, self.native), not self.enabled(s), self.priority(s)))
 
 
 def _leaf(name: str) -> str:
@@ -545,7 +551,7 @@ def resolve(term: str, ctx: Context, source: str | None = None, installed_only: 
 
     pin = (ctx.pin_for(term) or ctx.pin_for(spec.name)
            or (ctx.pin_for(identity.program) if identity.program else None))
-    sources = sorted(sources, key=lambda s: (0 if s == pin else 1, ctx.priority(s)))
+    sources = sorted(sources, key=lambda s: (s != pin, ctx.rank(s)))
 
     found: dict[str, _Found] = {}
     ranked: list[tuple[tuple, Candidate]] = []
@@ -570,7 +576,7 @@ def resolve(term: str, ctx: Context, source: str | None = None, installed_only: 
             res.decoration_notes[sid] = notes
             # The exact name you typed wins over other names of the same program.
             exact = -1 if order < 0 else 0
-            ranked.append(((0 if (pin and sid == pin) else 1, ctx.priority(sid), exact, order), cand))
+            ranked.append(((0 if (pin and sid == pin) else 1, ctx.rank(sid), exact, order), cand))
         if not usable:
             res.passed_over.append((sid, result.reason))
 
@@ -665,6 +671,7 @@ def search(term: str, ctx: Context, source: str | None = None) -> list[Candidate
 
     def key(c: Candidate):
         on = ctx.enabled(c.source)
-        return (0 if on else 1, ctx.priority(c.source), -fuzz.WRatio(term, c.ref), c.ref)
+        return (foreign_manager(c.source, ctx.native), not on, ctx.priority(c.source), c.source != ctx.native,
+                -fuzz.WRatio(term, c.ref), c.ref)
 
     return sorted(found, key=key)

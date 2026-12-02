@@ -34,7 +34,7 @@ COLS = ("source", "name", "name_l", "key", "title", "version", "desc", "repo", "
         "ood", "icon", "cats", "is_app")
 
 # A source is "stale" once its last successful sync is older than this (seconds); the data stays searchable.
-STALE_AFTER = {"pacman": 14 * 86400, "apt": 14 * 86400, "dnf": 14 * 86400, "zypper": 14 * 86400, "aur": 3 * 86400, "flatpak": 5 * 86400, "appimage": 14 * 86400, "winget": 5 * 86400}
+STALE_AFTER = {"pacman": 14 * 86400, "apt": 14 * 86400, "dnf": 14 * 86400, "zypper": 14 * 86400, "xbps": 14 * 86400, "pkg": 14 * 86400, "aur": 3 * 86400, "flatpak": 5 * 86400, "appimage": 14 * 86400, "winget": 5 * 86400}
 DEFAULT_STALE = 5 * 86400
 
 DDL = """

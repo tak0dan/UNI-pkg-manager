@@ -43,6 +43,7 @@ class Passthrough:
     syntax: str
     read_only: bool = False
     dry_run: bool = False
+    allow_foreign: bool = False
 
 
 @dataclass

@@ -22,7 +22,7 @@ def has(*tools):
 
 class Detection(unittest.TestCase):
     def test_each_base_gets_its_own_manager(self):
-        self.assertEqual(system.native(ARCH, has("pacman")), "pacman")
+        self.assertEqual(system.native(ARCH, has("pacman", "pacman-conf")), "pacman")
         self.assertEqual(system.native(DEBIAN, has("apt-get", "apt-cache", "dpkg-query")), "apt")
         self.assertEqual(system.native(FEDORA, has("dnf", "rpm")), "dnf")
         self.assertEqual(system.native(SUSE, has("zypper", "rpm")), "zypper")
@@ -33,7 +33,7 @@ class Detection(unittest.TestCase):
         self.assertEqual(found, ("apt", "flatpak", "appimage", "wine"))
 
     def test_only_tools_that_are_there_are_offered(self):
-        self.assertEqual(system.linux_sources(ARCH, has("pacman")), ("aur", "pacman", "appimage", "wine"))
+        self.assertEqual(system.linux_sources(ARCH, has("pacman", "pacman-conf")), ("pacman", "aur", "appimage", "wine"))
         self.assertEqual(system.linux_sources(FEDORA, has("dnf", "rpm", "snap")), ("dnf", "appimage", "snap", "wine"))
 
     def test_detected_again_only_after_an_update(self):

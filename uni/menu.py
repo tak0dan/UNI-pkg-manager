@@ -270,7 +270,7 @@ def enable_source(source: str, setup, cfg: dict, config_path: Path | None = None
 
 def update_cfg(source: str, cfg: dict) -> dict:
     """Snapshots only help where an update changes the system, not per-user apps."""
-    if source in ("pacman", "apt", "dnf", "zypper", "aur"):
+    if source in detect.SYSTEM_SOURCES:
         return cfg
     return {**cfg, "safety": {**cfg["safety"], "snapper": False}}
 

@@ -20,6 +20,8 @@ import re
 import time
 from dataclasses import dataclass, field
 
+from ..detect import NATIVE_SOURCES
+
 # Variant suffixes: the same software built differently. `discord-canary` is a distribution of Discord.
 SUFFIXES = ("-bin", "-git", "-appimage", "-nightly", "-beta", "-dev", "-stable", "-electron", "-wayland",
             "-canary", "-ptb", "-preview", "-insiders", "-devel", "-unstable", "-latest", "-lts", "-snapshot",
@@ -68,7 +70,7 @@ _NOUN = re.compile(r"\b(client|frontend|front-end|gui|tui|fork)\b", re.I)
 NOUN_KIND = {"client": "client_for", "frontend": "client_for", "front-end": "client_for", "gui": "client_for", "tui": "client_for",
              "fork": "fork_of"}
 
-NATIVE = ("pacman", "apt", "dnf", "zypper")   # the distribution repositories, whichever base this is
+NATIVE = NATIVE_SOURCES                       # the distribution repositories, whichever base this is
 
 
 def slug(s: str) -> str:

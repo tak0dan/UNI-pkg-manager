@@ -11,16 +11,11 @@ import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from . import config
+from . import config, detect
 from .backends import Backend, Step
 from .model import Candidate
 
 OPS = ("remove", "install")  # removals run first, so a swap does not hit a package conflict
-# Native system packages first: later sources may depend on them.
-SOURCE_ORDER = ("pacman", "apt", "dnf", "zypper", "winget", "msstore", "choco", "scoop", "aur", "paru", "yay",
-                "flatpak", "snap", "nix", "brew", "appimage")
-
-
 @dataclass(frozen=True)
 class Action:
     op: str  # "install" | "remove"
@@ -46,7 +41,8 @@ def compose(actions: list[Action], available: dict[str, Backend], yes: bool = Tr
     missing = sorted({a.source for a in actions if a.source not in available})
     if missing:
         raise ValueError("not available on this system: " + ", ".join(missing))
-    rank = {s: i for i, s in enumerate(SOURCE_ORDER)}
+    # Native system packages first: later sources may depend on them.
+    rank = {s: i for i, s in enumerate(detect.ORDER)}
     steps: list[Step] = []
     for op in OPS:
         sources = sorted({a.source for a in actions if a.op == op}, key=lambda s: rank.get(s, 99))

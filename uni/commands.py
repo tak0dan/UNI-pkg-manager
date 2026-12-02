@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import backends, config, configfile, menu, migrate, resolver, scan, sources_setup, update
+from . import backends, config, configfile, detect, menu, migrate, resolver, scan, sources_setup, update
 from .names import foreign_manager
 from .queue import Action, Queue
 from .transaction import execute
@@ -41,6 +41,7 @@ def _parser(prog: str) -> argparse.ArgumentParser:
         s = sub.add_parser(name)
         s.add_argument("sources", nargs="*")
         run_flags(s)
+        s.add_argument("--allow-foreign-manager", dest="allow_foreign", action="store_true")
     s = sub.add_parser("enable")
     s.add_argument("source")
     run_flags(s)
@@ -178,12 +179,12 @@ def main(argv: list[str], cfg: dict, ctx: resolver.Context, config_path: Path | 
                     print(f"  {line}")
             return 0
         if command in ("update", "upgrade"):
-            known = set(update.ORDER)
+            known = set(detect.ORDER)
             unknown = [s for s in args.sources if s not in known]
             if unknown:
                 warn(f"unknown source(s): {', '.join(unknown)}")
                 return 1
-            found = update.sections(ctx.backends, yes=args.yes, only=args.sources or None)
+            found = update.sections(ctx.backends, yes=args.yes, only=args.sources or None, native=ctx.native)
             if not found:
                 warn("nothing to update: no matching package manager was found")
                 return 1
@@ -192,6 +193,10 @@ def main(argv: list[str], cfg: dict, ctx: resolver.Context, config_path: Path | 
                     print(f"== {source} ==")
                     execute(steps, menu.update_cfg(source, cfg), dry_run=True, label=f"update {source}")
                 return 0
+            from .cli import confirm_foreign
+
+            if not confirm_foreign([s for s, _ in found if foreign_manager(s, ctx.native)], args.allow_foreign):
+                return 4
             return menu.run_update(found, cfg)
         if command == "disable":
             if args.source not in cfg["sources"]:

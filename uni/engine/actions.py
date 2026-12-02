@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 from .. import backends as unib  # noqa: E402
 from .. import queue as uniq     # noqa: E402
+from .. import detect            # noqa: E402
 
 from .. import update as uniu   # noqa: E402
 from . import helper as rootside, system   # noqa: E402
@@ -34,6 +35,8 @@ def module(name: str) -> list:
 
 
 UNI_SOURCES = (*system.NATIVE_SOURCES, "aur", "flatpak", "snap")
+# Changes that go through the root helper. Termux's `pkg` runs as the user.
+ROOT_SOURCES = tuple(s for s in system.NATIVE_SOURCES if s != "pkg")
 
 
 @dataclass(frozen=True)
@@ -131,12 +134,18 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
         latest.pop(change.key, None)
         latest[change.key] = change
     changes = list(latest.values())
+    # The helper runs this system's manager whatever a change says, so a foreign one must not reach it.
+    base = system.family() or system.native()
+    foreign = sorted({c.source for c in changes if detect.is_foreign(c.source, base)})
+    if foreign:
+        raise ValueError(f"{', '.join(foreign)} is not this system's package manager; use "
+                         "`uni install --from SOURCE` in a terminal, which asks first.")
 
     # AUR packages are removed by pacman, so their removal joins the system step.
-    root = [c for c in changes if c.source in (*system.NATIVE_SOURCES, "snap") or (c.source == "aur" and c.remove)]
+    root = [c for c in changes if c.source in (*ROOT_SOURCES, "snap") or (c.source == "aur" and c.remove)]
     request = {
         "remove": [c.ref for c in root if c.remove and c.source != "snap"],
-        "install": [c.ref for c in root if not c.remove and c.source in system.NATIVE_SOURCES],
+        "install": [c.ref for c in root if not c.remove and c.source in ROOT_SOURCES],
         "snap_remove": [c.ref for c in root if c.remove and c.source == "snap"],
         "snap_install": [c.ref for c in root if not c.remove and c.source == "snap"],
     }
@@ -147,6 +156,14 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
         cands = [unib.Candidate(c.source, c.ref)]
         made = backend.remove(cands, True) if c.remove else backend.install(cands, True)
         steps.append(Step(_title([c]), made[0].argv, [c], made[0].ok_codes))
+    pkg = [c for c in changes if c.source == "pkg"]
+    for removing in (True, False):
+        group = [c for c in pkg if c.remove == removing]
+        if group:
+            backend = unib.PkgBackend()
+            cands = [unib.Candidate("pkg", c.ref) for c in group]
+            made = backend.remove(cands, True) if removing else backend.install(cands, True)
+            steps.append(Step(_title(group), made[0].argv, group))
     if root:
         commands = privileged(request, remember)
         for number, argv in enumerate(commands):
@@ -196,6 +213,9 @@ def update_plan(remember: bool = True, helper: str | None = None) -> list:
             backends["flatpak"] = unib.FlatpakBackend()
         found = uniu.sections(backends, yes=True)
         return [Step(f"Updating with {source}", s.argv, [], s.ok_codes) for source, steps_ in found for s in steps_]
+    if detect.is_termux():
+        found = uniu.sections({"pkg": unib.PkgBackend()}, yes=True, native="pkg")
+        return [Step("Updating system packages", s.argv) for _, steps_ in found for s in steps_]
     helper = aur_helper() if helper is None else helper
     steps = [Step("Updating system packages", argv) for argv in privileged({"upgrade": True}, remember)]
     if helper:

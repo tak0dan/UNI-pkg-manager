@@ -18,6 +18,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from .detect import SYSTEM_SOURCES, is_foreign
 from .model import Candidate
 
 # paru and yay are two programs that read the same namespace as `aur`.
@@ -26,8 +27,7 @@ ARCH_NAMESPACE = frozenset({"pacman", "aur"})  # pacman helpers type AUR names i
 
 # Managers that own the operating system they were made for. Running one anywhere else
 # would lay another distribution's packages over this one.
-SYSTEM_MANAGERS = {"pacman": "pacman", "apt": "apt", "dnf": "dnf", "zypper": "zypper",
-                   "aur": "pacman", "paru": "pacman", "yay": "pacman"}
+SYSTEM_MANAGERS = SYSTEM_SOURCES
 
 PACMAN_REPOS = frozenset({"core", "extra", "multilib"})  # the stable official repositories
 PACMAN_OTHER_REPOS = frozenset({"core-testing", "extra-testing", "multilib-testing", "testing", "community",
@@ -68,13 +68,14 @@ def namespace(syntax: str, native: str | None) -> frozenset[str]:
         syntax = native or ""  # plain uni names are read as the host's own names
     if syntax == "pacman":
         return ARCH_NAMESPACE
+    if syntax == "apt" and native == "pkg":  # Termux takes apt's commands; its package names are its own
+        return frozenset({"apt", "pkg"})
     return frozenset({ecosystem(syntax)}) if syntax else frozenset()
 
 
 def foreign_manager(source: str, native: str | None) -> bool:
     """True for a distribution's package manager running on a different kind of system."""
-    family = SYSTEM_MANAGERS.get(source)
-    return family is not None and family != native
+    return is_foreign(source, native)
 
 
 def is_app_id(name: str) -> bool:

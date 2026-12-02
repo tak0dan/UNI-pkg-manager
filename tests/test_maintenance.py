@@ -11,6 +11,8 @@ from pathlib import Path
 from unittest import mock
 
 from uni import backends, config, configfile, menu, migrate, queue, resolver, scan, sources_setup, term, update
+from uni import detect
+from uni.engine import system
 from uni.backends import Step
 from uni.model import Candidate
 
@@ -100,11 +102,13 @@ def only(*present):
 
 class SetupTests(unittest.TestCase):
     def test_flatpak_on_each_imperative_system(self):
-        for manager in sources_setup.INSTALLERS:
-            with mock.patch("sys.platform", "linux"):
-                setup = sources_setup.recipe("flatpak", only(manager))
+        for manager, install in sources_setup.INSTALLERS.items():
+            release = {"ID": "android" if manager == "pkg" else detect.MANAGERS[manager][0][0]}
+            with mock.patch("sys.platform", "linux"), mock.patch.object(detect, "read_os_release", return_value=release), \
+                    mock.patch.object(system, "native", lambda _r, which, m=manager: m):
+                setup = sources_setup.recipe("flatpak", only())
             self.assertFalse(setup.manual, manager)
-            self.assertEqual(setup.steps[0].argv[0], manager)
+            self.assertEqual(setup.steps[0].argv[0], install[0])
             self.assertIn("remote-add", setup.steps[-1].argv)
 
     def test_flatpak_on_windows_goes_through_wsl(self):
@@ -123,8 +127,8 @@ class SetupTests(unittest.TestCase):
 
     def test_snap_on_arch_needs_an_aur_helper(self):
         with mock.patch("sys.platform", "linux"):
-            self.assertTrue(sources_setup.recipe("snap", only("pacman")).manual)
-            self.assertFalse(sources_setup.recipe("snap", only("pacman", "paru")).manual)
+            self.assertTrue(sources_setup.recipe("snap", only("pacman", "pacman-conf")).manual)
+            self.assertFalse(sources_setup.recipe("snap", only("pacman", "pacman-conf", "paru")).manual)
 
     def test_wsl_backends_prefix_commands_on_windows(self):
         with mock.patch("sys.platform", "win32"):

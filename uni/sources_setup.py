@@ -10,7 +10,8 @@ import shutil
 import sys
 from dataclasses import dataclass, field
 
-from . import backends, bootstrap
+from . import backends, bootstrap, detect
+from .engine import system
 from .backends import Step
 
 TOGGLES_LINUX = ("flatpak", "snap", "aur", "nix", "appimage", "brew")
@@ -19,17 +20,17 @@ TOGGLES_WINDOWS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap")
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 NIX_INSTALLER = "https://nixos.org/nix/install"
 
-# Imperative package managers that can install a tool: binary -> install command.
+# How each native manager installs a tool.
 INSTALLERS = {
     "pacman": ["pacman", "-S", "--needed"],
-    "apt-get": ["apt-get", "install", "-y"],
+    "apt": ["apt-get", "install", "-y"],
     "dnf": ["dnf", "install", "-y"],
     "zypper": ["zypper", "install"],
-    "xbps-install": ["xbps-install", "-S"],
-    "apk": ["apk", "add"],
-    "eopkg": ["eopkg", "install"],
-    "emerge": ["emerge", "--ask"],
+    "xbps": ["xbps-install", "-S"],
+    "pkg": ["pkg", "install", "-y"],
 }
+# Managers uni has no backend for, usable on a system it does not know.
+OTHER_INSTALLERS = {"apk": ["apk", "add"], "eopkg": ["eopkg", "install"], "emerge": ["emerge", "--ask"]}
 
 
 @dataclass
@@ -41,11 +42,21 @@ class Setup:
 
 
 def toggles() -> tuple[str, ...]:
+    if detect.is_termux():
+        return ()  # none of the extra sources runs on Android's libc
     return TOGGLES_WINDOWS if sys.platform == "win32" else TOGGLES_LINUX
 
 
+def _native(which) -> str:
+    """This system's own manager. Another distribution's, however installed, never stands in."""
+    return system.native(None, which)
+
+
 def _installer(which) -> list[str] | None:
-    return next((cmd for binary, cmd in INSTALLERS.items() if which(binary)), None)
+    native = _native(which)
+    if native:
+        return INSTALLERS[native]
+    return next((cmd for binary, cmd in OTHER_INSTALLERS.items() if which(binary)), None)
 
 
 def installed(source: str, which=shutil.which) -> bool:
@@ -57,7 +68,7 @@ def installed(source: str, which=shutil.which) -> bool:
     if sys.platform == "win32" and source in ("flatpak", "snap"):
         return which("wsl") is not None and backends.run(["wsl", "-e", "which", source], timeout=20)[0] == 0
     if source == "aur":
-        return which("pacman") is not None and any(which(h) for h in ("paru", "yay"))
+        return _native(which) == "pacman" and any(which(h) for h in ("paru", "yay"))
     return which(source) is not None
 
 
@@ -122,12 +133,13 @@ def recipe(source: str, which=shutil.which) -> Setup:
 
     if source == "snap":
         socket = Step(["systemctl", "enable", "--now", "snapd.socket"], root=True)
-        if which("apt-get") or which("dnf"):
+        native = _native(which)
+        if native in ("apt", "dnf"):
             steps = [Step([*install, "snapd"], root=True, interactive=True), socket]
-            if which("dnf"):
+            if native == "dnf":
                 steps.append(Step(["ln", "-sfn", "/var/lib/snapd/snap", "/snap"], root=True))
             return Setup(source, steps)
-        if which("pacman"):
+        if native == "pacman":
             helper = next((h for h in ("paru", "yay") if which(h)), None)
             if helper is None:
                 return Setup(source, notes=["snapd comes from the AUR: enable 'aur' first."], manual=True)
@@ -136,7 +148,7 @@ def recipe(source: str, which=shutil.which) -> Setup:
                                     "https://snapcraft.io/docs/installing-snapd"], manual=True)
 
     if source == "aur":
-        if not which("pacman"):
+        if _native(which) != "pacman":
             return Setup(source, notes=["The AUR only exists on Arch-based systems."], manual=True)
         script = ('set -e; d=$(mktemp -d); git clone https://aur.archlinux.org/paru-bin.git "$d/paru-bin"; '
                   'cd "$d/paru-bin"; ${PAGER:-less} PKGBUILD; makepkg -si')
@@ -146,7 +158,7 @@ def recipe(source: str, which=shutil.which) -> Setup:
         ], ["Installs the paru helper from the AUR. Its PKGBUILD is shown before it is built."])
 
     if source == "nix":
-        if which("pacman"):
+        if _native(which) == "pacman":
             return Setup(source, [Step(["pacman", "-S", "--needed", "nix"], root=True, interactive=True),
                                   Step(["systemctl", "enable", "--now", "nix-daemon"], root=True)],
                          ["Add yourself to the 'nix-users' group, then log in again."])

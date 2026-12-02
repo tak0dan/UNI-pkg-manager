@@ -18,7 +18,7 @@ from .names import KNOWN_REMOTES
 ParseResult = Intent | Passthrough | Invalid
 
 # Every source that can be named with --<source> as shorthand for --from <source>.
-SOURCE_FLAGS = ("native", "pacman", "apt", "dnf", "zypper", "flatpak", "snap", "aur", "paru", "yay", "nix", "appimage",
+SOURCE_FLAGS = ("native", "pacman", "apt", "dnf", "zypper", "xbps", "pkg", "flatpak", "snap", "aur", "paru", "yay", "nix", "appimage",
                 "winget", "msstore", "choco", "scoop", "brew")
 
 ALLOW_FOREIGN = "--allow-foreign-manager"
@@ -190,13 +190,15 @@ def _generic(syntax, ops, yes_flags, dry_flags, read_only, ignored=(), native_fl
 
 # uni-only options that a native command cannot understand. Forwarding them would fail in
 # the native manager, or worse, be silently taken as something else.
-UNI_ONLY = {"--with", "--accept-replacement", "--json", ALLOW_FOREIGN} | {
+UNI_ONLY = {"--with", "--accept-replacement", "--json"} | {
     f"--{name}" for name in SOURCE_FLAGS
 }
 
 
 def _passthrough(syntax: str, args: list[str], read_only: bool = False) -> Passthrough | Invalid:
     """Hand the command to the native manager. --dry-run is honoured here, not forwarded."""
+    allow_foreign = ALLOW_FOREIGN in args
+    args = [a for a in args if a != ALLOW_FOREIGN]
     clash = [a for a in args if a.partition("=")[0] in UNI_ONLY]
     if clash:
         return Invalid(
@@ -205,7 +207,8 @@ def _passthrough(syntax: str, args: list[str], read_only: bool = False) -> Passt
         )
     dry = "--dry-run" in args
     kept = [a for a in args if a != "--dry-run"]
-    return Passthrough(backend=syntax, argv=[syntax, *kept], syntax=syntax, read_only=read_only, dry_run=dry)
+    return Passthrough(backend=syntax, argv=[syntax, *kept], syntax=syntax, read_only=read_only, dry_run=dry,
+                       allow_foreign=allow_foreign)
 
 
 def _parse_pacman(args: list[str], ctx: ParseCtx) -> ParseResult:
