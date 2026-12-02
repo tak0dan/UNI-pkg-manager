@@ -9,8 +9,8 @@ uni --as apt install discord  # apt syntax, resolved through your hierarchy
 uni --as flatpak install com.discordapp.Discord --dry-run
 ```
 
-Type `uni` (or `sunstore`) with nothing after it: it shows the commands and how to open the graphical
-store, waits for **Enter**, then opens the terminal store. In a script it only prints the text.
+Type `uni` (or `sunstore`, `uni cli`, `uni-cli`) with nothing after it: it shows the commands and how to
+open or get Sunshine Store. UNI itself has no full-screen store; that is the store's.
 
 Design notes: [UNI_DESIGN.md](UNI_DESIGN.md).
 
@@ -29,12 +29,15 @@ Everything an app store does lives here, in `uni.engine`, with no window needed:
 | Windows programs on Linux | every Wine and Proton build found (system, Steam, Lutris, Bottles, Heroic) and existing prefixes |
 | System detection | the base and the managers present, again after every installation and update |
 | Store updates | asks the AUR on Arch bases, GitHub releases elsewhere |
-| Terminal store | `uni store` |
+| Command line | `uni`, `sunstore`, `uni cli ...`, `uni-cli ...` |
 
-[Sunshine Store](https://github.com/tak0dan/sunshine-store) is the graphical front end on top of it.
+UNI is the engine: a library and a command line. [Sunshine Store](https://github.com/tak0dan/sunshine-store)
+is the front end on top of it, as a window and in the terminal.
 
 ```
-uni store                              # the full store in the terminal
+uni                                    # what can be typed
+uni cli install htop                   # the same as: uni install htop   (also: uni-cli)
+uni store                              # Sunshine Store in the terminal, when it is installed
 uni catalog refresh | status | search krita
 uni widgets                            # this desktop's widgets
 uni widgets enable org.kde.plasma.systemmonitor.cpu
@@ -132,7 +135,7 @@ Implemented:
   shown as hints and in `search`.
 - Renames vs forks: `renamed` resolves automatically; `fork` asks first (`--accept-replacement`).
 - Safety: refuses `pacman -Sy <pkg>`; optional snapper pre/post snapshots around each transaction.
-- Interface: a Textual flow for install and remove (pick on ties, plan review, sudo once, live output).
+- Interface: plain questions for install and remove (pick on ties, plan review, sudo once, live output).
 - Logs: every native query, every resolution and every transaction; each transaction keeps its
   full output in a file.
 
@@ -237,12 +240,12 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 ## Development
 
 ```
-python3 -m unittest discover -s tests -v    # some tests need textual
+python3 -m unittest discover -s tests -v
 ```
 
 Tests cover the frontends, resolver ranking and ties, the safety guard, backend parsers
 (with fixtures), the Repology cache, config validation, the live pacman queries, and the
-Textual picker. apt, dnf, zypper, and snap parsers are tested against fixtures only: those
+interactive questions. apt, dnf, zypper, and snap parsers are tested against fixtures only: those
 managers are not installed on the development machine. CI runs the Windows installer, winget
 search, a queued winget install and the migration scan on a Windows runner. Flatpak and Snap
 through WSL have unit tests only.

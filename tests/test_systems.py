@@ -3,6 +3,7 @@ import io
 import os
 import sys
 import tempfile
+import subprocess
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -121,36 +122,73 @@ class StoreUpdates(unittest.TestCase):
 
 
 class BareCommand(unittest.TestCase):
-    def run_bare(self, tty, prog="uni", press=lambda prompt: ""):
-        out, opened, asked = io.StringIO(), [], []
-
-        def enter(prompt):
-            asked.append(prompt)
-            return press(prompt)
-        with redirect_stdout(out), mock.patch("builtins.input", enter), \
-                mock.patch("uni.engine.cli.main", lambda argv: opened.append(argv) or 0), \
-                mock.patch.object(sys.stdin, "isatty", lambda: tty, create=True), \
-                mock.patch.object(out, "isatty", lambda: tty, create=True), \
+    def run_cli(self, argv, prog="uni"):
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch("builtins.input", lambda p: self.fail("asked: " + p)), \
                 mock.patch.object(system, "rescan_after_update", lambda: None):
-            code = cli.main([], prog)
-        return code, out.getvalue(), asked, opened
+            code = cli.main(argv, prog)
+        return code, out.getvalue()
 
-    def test_usage_then_enter_then_the_terminal_store(self):
-        for prog in ("uni", "sunstore"):
-            code, text, asked, opened = self.run_bare(True, prog)
+    def test_every_bare_spelling_is_a_welcome_and_exit_0(self):
+        for prog, argv in (("uni", []), ("sunstore", []), ("uni", ["cli"]), ("sunstore", ["cli"]),
+                           ("uni-cli", []), ("uni-cli.exe", [])):
+            code, text = self.run_cli(argv, prog)
+            self.assertEqual(code, 0, (prog, argv))
             self.assertIn("usage:", text)
-            self.assertIn("sunshine-store", text)
-            self.assertEqual((code, len(asked), opened), (0, 1, [["store"]]), prog)
-            self.assertIn("[ENTER]", asked[0])
+            self.assertIn("Sunshine Store", text)
 
-    def test_ctrl_c_stays_in_the_shell(self):
-        def stop(prompt):
-            raise KeyboardInterrupt
-        self.assertEqual(self.run_bare(True, press=stop)[3], [])
+    def test_cli_prefix_reaches_the_same_commands(self):
+        for prog, argv in (("uni", ["cli", "--version"]), ("uni-cli", ["--version"]), ("sunstore", ["cli", "-V"])):
+            self.assertEqual(self.run_cli(argv, prog), (0, f"uni {cli.__version__}\n"), (prog, argv))
+        for prog, argv in (("uni", ["cli", "catalog", "--help"]), ("uni-cli", ["catalog", "--help"])):
+            with mock.patch.object(cli, "build_context", lambda cfg: (mock.Mock(backends={}), None)), \
+                    mock.patch.object(cli.config, "ensure_user_config", lambda: None), \
+                    mock.patch.object(cli.config, "load", lambda p: {"general": {"log": False}}):
+                code, text = self.run_cli(argv, prog)
+            self.assertEqual(code, 0)
+            self.assertIn("refresh", text)
 
-    def test_a_script_is_not_made_to_wait(self):
-        code, text, asked, opened = self.run_bare(False)
-        self.assertEqual((code, asked, opened), (0, [], []))
+    def test_the_library_and_cli_import_without_textual(self):
+        code = ("import sys\nsys.modules['textual'] = None\nimport uni.cli, uni.interactive, uni.engine.cli, uni.engine.browser\n"
+                "import pkgutil, importlib, uni\n"
+                "[importlib.import_module(m.name) for m in pkgutil.walk_packages(uni.__path__, 'uni.') if not m.name.endswith('__main__')]")
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        done = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+
+@unittest.skipIf(sys.platform == "win32", "shell launchers")
+class TerminalStoreLauncher(unittest.TestCase):
+    """`uni store` with no store, with this release's launcher, and with an old one that calls back."""
+
+    def run_store(self, launcher=None):
+        with tempfile.TemporaryDirectory() as home:
+            root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            if launcher:
+                path = os.path.join(home, "sunshine-store-tui")
+                with open(path, "w") as f:
+                    f.write("#!/bin/sh\n" + launcher.replace("UNI", f'"{sys.executable}" -m uni') + "\n")
+                os.chmod(path, 0o755)
+            env = dict(os.environ, PATH=home, HOME=home, PYTHONPATH=root)
+            env.pop("UNI_STORE_LAUNCH", None)
+            return subprocess.run([sys.executable, "-c", "import sys; from uni.engine import cli; sys.exit(cli.main(sys.argv[1:]))",
+                                   "store", "--help"], env=env, capture_output=True, text=True, timeout=60)
+
+    def test_not_installed_says_how_to_get_it(self):
+        done = self.run_store()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("not installed", done.stderr)
+        self.assertIn("To install it:", done.stderr)
+
+    def test_installed_launcher_gets_the_arguments_and_exit_code(self):
+        done = self.run_store('echo "store $*"; exit 7')
+        self.assertEqual((done.returncode, done.stdout), (7, "store --help\n"))
+
+    def test_old_launcher_does_not_loop(self):
+        done = self.run_store('exec UNI store "$@"')
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("older than this UNI", done.stderr)
+        self.assertIn("To update it:", done.stderr)
 
 
 if __name__ == "__main__":

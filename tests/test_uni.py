@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import io
 import os
 import shutil
 import tempfile
@@ -481,77 +482,55 @@ class LivePacmanTests(unittest.TestCase):
         self.assertEqual(backends.PacmanBackend().query("definitely-not-a-package-xyz"), [])
 
 
-class TuiTests(unittest.TestCase):
-    """Drive the Textual app headlessly. Steps are harmless `echo` commands."""
+class QuestionTests(unittest.TestCase):
+    """The interactive install flow, with typed answers. Steps are harmless `echo` commands."""
 
-    def _plan(self, resolutions):
-        from uni import planner
-        from uni.tui import Job
+    def drive(self, resolutions, answers, intent_flags=None):
+        from contextlib import redirect_stdout
+
+        from uni import interactive, planner
 
         cfg = copy.deepcopy(config.DEFAULTS)
-        cfg["safety"]["snapper"] = False  # no snapshots or sudo in headless tests
+        cfg["safety"]["snapper"] = False  # no snapshots or sudo in tests
 
         class Echo(FakeBackend):
             def install(self, cands, yes):
-                return [Step(["echo", c.ref]) for c in cands]
+                return [Step(["echo", "ran", c.ref]) for c in cands]
 
         ctx = make_ctx({"pacman": Echo("pacman")})
-        intent = Intent("install", terms=[r.term for r in resolutions])
-        return Job(draft=planner.Draft(intent, resolutions), ctx=ctx, cfg=cfg)
+        draft = planner.Draft(Intent("install", terms=[r.term for r in resolutions]), resolutions)
+        done, asked, out = [], [], io.StringIO()
 
-    def _drive(self, plan, keys):
-        import asyncio
+        def typed(prompt):
+            asked.append(prompt)
+            answer = answers.pop(0)
+            if isinstance(answer, BaseException):
+                raise answer
+            return answer
 
-        from uni import tui
-
-        app = tui.make_app(plan)
-
-        async def run():
-            async with app.run_test() as pilot:
-                await pilot.pause()
-                for key in keys:
-                    await pilot.press(key)
-                    await pilot.pause()
-                for _ in range(100):
-                    if app.result is not None:
-                        break
-                    await pilot.pause(0.05)
-                await pilot.press("q") if app.result is not None else None
-                await pilot.pause()
-            return app
-
-        return asyncio.run(run())
+        with redirect_stdout(out), mock.patch("builtins.input", typed):
+            rc = interactive.run(draft, ctx, cfg, lambda m, a: True, lambda *a: done.append(a))
+        return rc, done, asked, out.getvalue()
 
     def _ranked(self, *refs):
         cands = [Candidate("pacman", r) for r in refs]
         return Resolution("pkg", ranked=cands, tie=len(cands) > 1)
 
-    def test_tie_picker_then_plan_then_run_succeeds(self):
-        try:
-            import textual  # noqa: F401
-        except ImportError:
-            self.skipTest("textual not installed")
-        plan = self._plan([self._ranked("discord-git", "discord-ptb")])
-        app = self._drive(plan, ["enter", "enter"])  # pick first row, run the plan
-        self.assertEqual(app.result, 0)
+    def test_tie_pick_then_plan_then_run(self):
+        rc, done, asked, out = self.drive([self._ranked("discord-git", "discord-ptb")], ["9", "2", ""])
+        self.assertEqual((rc, len(asked)), (0, 3))          # an out-of-range number is asked again
+        self.assertIn("ran discord-ptb", done[0][2])        # output is kept for the transaction log
 
-    def test_escape_on_picker_cancels_with_status_1(self):
-        try:
-            import textual  # noqa: F401
-        except ImportError:
-            self.skipTest("textual not installed")
-        plan = self._plan([self._ranked("a", "b")])
-        app = self._drive(plan, ["escape"])
-        self.assertEqual(app.result, 1)
+    def test_cancel_runs_nothing(self):
+        for answers in (["q"], [KeyboardInterrupt()], ["1", "n"], ["", EOFError()]):
+            rc, done, _asked, out = self.drive([self._ranked("a", "b")], list(answers))
+            self.assertEqual((rc, done), (1, []), answers)
+            self.assertNotIn("\nran ", out)
 
-    def test_no_tie_goes_straight_to_plan(self):
-        try:
-            import textual  # noqa: F401
-        except ImportError:
-            self.skipTest("textual not installed")
-        plan = self._plan([Resolution("pkg", ranked=[Candidate("pacman", "discord")])])
-        app = self._drive(plan, ["enter"])
-        self.assertEqual(app.result, 0)
+    def test_a_replacement_needs_a_yes(self):
+        res = Resolution("old", ranked=[Candidate("pacman", "new")], replacement="new")
+        rc, done, _asked, _out = self.drive([res], [""])
+        self.assertEqual((rc, done), (4, []))
 
 
 class LoggingTests(unittest.TestCase):

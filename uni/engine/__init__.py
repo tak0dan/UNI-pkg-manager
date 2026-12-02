@@ -2,8 +2,8 @@
 
 Catalogue and search (index, catalogue, sources, identity), categories, add-ons, widgets,
 news, icons, profiles and settings (prefs), what to run (actions, queue) and the privileged
-helper. Front ends sit on top: `uni store` is the terminal one; Sunshine Store is the graphical
-one. A front end draws and asks; the engine decides and does.
+helper. Front ends sit on top: Sunshine Store, with its window and its terminal interface. A front
+end draws and asks; the engine decides and does.
 """
 
 from __future__ import annotations
