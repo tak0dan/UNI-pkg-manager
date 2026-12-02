@@ -6,13 +6,13 @@
 # Running it again updates UNI. Each run detects the system's base and package managers again.
 # UNI goes into its own Python environment under ~/.local/share/uni. Root is only used to install
 # missing system packages and the small helper that asks for your password through polkit.
-# Set UNI_REF to install another branch or tag, UNI_SOURCE to install from a folder.
+# The newest release is installed. Set UNI_REF to install another branch or tag, UNI_SOURCE to install from a folder.
 # UNI_YES=1 answers yes to the package manager, for installations nobody is watching.
 
 main() {
     set -eu
-    ref=${UNI_REF:-v0.5.0}
-    source=${UNI_SOURCE:-https://github.com/tak0dan/UNI-pkg-manager/archive/$ref.tar.gz}
+    ref=${UNI_REF:-}                  # empty: the newest release, found once Python is there
+    source=${UNI_SOURCE:-}
     data=${XDG_DATA_HOME:-$HOME/.local/share}
     venv=$data/uni/venv
     bin=$HOME/.local/bin
@@ -81,6 +81,19 @@ main() {
         as_root zypper ${quiet:-} install pkexec <"${tty:-/dev/tty}" || true
     fi
     python=$(find_python) || die "Python 3.11 or newer with venv is needed; this distribution release may be too old"
+
+    if [ -z "$source" ]; then
+        if [ -z "$ref" ]; then          # git's own listing of tags; plain version tags only, no version is written here
+            ref=$("$python" -I -c '
+import re, urllib.request
+data = urllib.request.urlopen("https://github.com/tak0dan/UNI-pkg-manager.git/info/refs?service=git-upload-pack", timeout=30).read()
+names = [t.decode("ascii", "replace") for t in re.findall(rb"refs/tags/([^\s\x00^]+)", data)]
+good = [n for n in names if re.fullmatch(r"v?[0-9]+(\.[0-9]+)+", n)]
+print(max(good, key=lambda n: [int(x) for x in n.lstrip("v").split(".")]))') ||
+                die "the newest UNI release could not be found out; set UNI_REF to a release tag (for example UNI_REF=main)"
+        fi
+        source=https://github.com/tak0dan/UNI-pkg-manager/archive/$ref.tar.gz
+    fi
 
     say "Installing UNI into $venv"
     [ -x "$venv/bin/python" ] || "$python" -m venv "$venv"
