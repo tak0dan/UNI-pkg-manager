@@ -127,6 +127,8 @@ class App:
 
     def pick(self, order=DEFAULT_ORDER) -> Pkg:
         for s in order:
+            if s == "aur" and "pacman" in self.items:   # like an AUR helper: the official repositories answer first
+                s = "pacman"
             if s in self.items:
                 return self.items[s]
         return next(iter(self.items.values()))

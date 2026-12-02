@@ -3,7 +3,7 @@ import unittest
 from unittest import mock
 
 from uni import backends, config, detect, update
-from uni.engine import actions, helper, native, prefs, system
+from uni.engine import actions, backend, helper, native, prefs, system
 from uni.model import Candidate
 from tests.fakeworld import run, world
 
@@ -81,7 +81,10 @@ class Hierarchy(unittest.TestCase):
             actions.plan([actions.Change("apt", "htop", "htop")], helper="")
 
     def test_store_order_is_native_first(self):
-        self.assertEqual(system.linux_sources({"ID": "arch"}, has("pacman", "pacman-conf"))[:2], ("pacman", "aur"))
+        self.assertEqual(system.linux_sources({"ID": "arch"}, has("pacman", "pacman-conf"))[:2], ("aur", "pacman"))
+        both = backend.App("x", {"aur": "from-aur", "pacman": "from-repo"})
+        self.assertEqual(both.pick(("aur", "pacman")), "from-repo")
+        self.assertEqual(backend.App("y", {"aur": "from-aur"}).pick(("aur", "pacman")), "from-aur")
         self.assertEqual(prefs.hierarchy({"hierarchy": ["apt", "flatpak"]})[-1], "apt")
 
 

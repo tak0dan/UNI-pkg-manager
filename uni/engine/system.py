@@ -52,8 +52,8 @@ def is_arch(os_release: dict | None = None) -> bool:
 
 
 def linux_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
-    """Sources to offer, in the default order: the native manager first. AppImage and Windows programs
-    (Wine) need no manager, but neither runs in Termux."""
+    """Sources to offer, in the default order: the native manager first, except that on Arch the AUR leads
+    (an AUR helper wraps pacman). AppImage and Windows programs (Wine) need no manager, but neither runs in Termux."""
     release = detect.read_os_release() if os_release is None else os_release
     base = native(release, which)
     if detect.is_termux(release):
@@ -61,7 +61,9 @@ def linux_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
     found = {"appimage", "wine"} | {name for name in ("flatpak", "snap") if which(name)}
     if base == "pacman":
         found.add("aur")                               # the AUR can be searched without a helper
-    return ((base,) if base else ()) + tuple(s for s in detect.STORE_ORDER if s in found)
+    first = ("aur",) if base == "pacman" else ()
+    rest = tuple(s for s in detect.STORE_ORDER if s in found and s not in first)
+    return first + ((base,) if base else ()) + rest
 
 
 def available_sources(os_release: dict | None = None, which=shutil.which) -> tuple:

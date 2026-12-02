@@ -33,7 +33,7 @@ class Detection(unittest.TestCase):
         self.assertEqual(found, ("apt", "flatpak", "appimage", "wine"))
 
     def test_only_tools_that_are_there_are_offered(self):
-        self.assertEqual(system.linux_sources(ARCH, has("pacman", "pacman-conf")), ("pacman", "aur", "appimage", "wine"))
+        self.assertEqual(system.linux_sources(ARCH, has("pacman", "pacman-conf")), ("aur", "pacman", "appimage", "wine"))
         self.assertEqual(system.linux_sources(FEDORA, has("dnf", "rpm", "snap")), ("dnf", "appimage", "snap", "wine"))
 
     def test_detected_again_only_after_an_update(self):
