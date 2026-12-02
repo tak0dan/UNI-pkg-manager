@@ -644,7 +644,7 @@
         $hadQt = (Test-Path -LiteralPath (Join-Path $storeApp 'app.py')) -or (Test-Path -LiteralPath (Join-Path $venv 'Lib\site-packages\PyQt6'))
         if ($hadQt -and -not ($extras -match '^PyQt6')) { $extras += 'PyQt6' }
         # The store's terminal interface needs textual, which UNI itself does not.
-        if ((Test-Path -LiteralPath (Join-Path $storeApp 'tui.py')) -and -not ($extras -match '^textual')) { $extras += 'textual>=8' }
+        if ((Test-Path -LiteralPath (Join-Path $storeApp 'tui.py')) -and -not ($extras -match '^textual')) { $extras += 'textual' }
 
         Write-Step "Installing uni into $venv"
         New-Environment $pythons $source $extras
