@@ -118,12 +118,36 @@ class SetupTests(unittest.TestCase):
         self.assertTrue(all(s.argv[0] == "wsl" for s in setup.steps))
         self.assertFalse(any(s.root for s in setup.steps))
 
-    def test_windows_without_wsl_is_manual(self):
+    def test_windows_without_wsl_installs_it_first(self):
         with mock.patch("sys.platform", "win32"):
             setup = sources_setup.recipe("flatpak", only())
-        self.assertTrue(setup.manual)
-        self.assertEqual(setup.steps, [])
-        self.assertIn("wsl --install", "\n".join(setup.notes))
+        self.assertFalse(setup.manual)
+        first = " ".join(setup.steps[0].argv)
+        self.assertIn("-Verb RunAs", first)                       # Windows asks for administrator permission
+        self.assertIn("-FilePath 'wsl' -ArgumentList '--install','-d','Ubuntu'", first)
+        self.assertEqual(setup.steps[-1].argv[-3:], ["--if-not-exists", "flathub", sources_setup.FLATHUB_REPO])
+
+    def test_msstore_setup_follows_what_is_wrong(self):
+        with mock.patch("sys.platform", "win32"):
+            with mock.patch.object(sources_setup, "msstore_problem", return_value="no-winget"):
+                setup = sources_setup.recipe("msstore", only())
+            self.assertIn("Repair-WinGetPackageManager", " ".join(setup.steps[0].argv))
+            self.assertEqual(len(setup.steps[0].fallback), 1)          # the bare bundle, when the gallery fails
+            with mock.patch.object(sources_setup, "msstore_problem", return_value="pinning"):
+                setup = sources_setup.recipe("msstore", only("winget"))
+            self.assertIn("EnableBypassCertificatePinningForMicrosoftStore", " ".join(setup.steps[0].argv))
+            self.assertIn("-Verb RunAs", " ".join(setup.steps[0].argv))
+            with mock.patch.object(sources_setup, "msstore_problem", return_value=""):
+                self.assertEqual(sources_setup.recipe("msstore", only("winget")).steps, [])
+
+    def test_msstore_problem_reads_winget(self):
+        pinned = "Failed when searching source: msstore\n0x8a15005e : The server certificate did not match any of the expected values."
+        with mock.patch("sys.platform", "win32"):
+            with mock.patch.object(backends, "run", return_value=(0x8A15005E, pinned)):
+                self.assertEqual(sources_setup.msstore_problem(only("winget")), "pinning")
+            with mock.patch.object(backends, "run", return_value=(0x8A150014, "No package found matching input criteria.")):
+                self.assertEqual(sources_setup.msstore_problem(only("winget")), "")
+            self.assertEqual(sources_setup.msstore_problem(only()), "no-winget")
 
     def test_snap_on_arch_needs_an_aur_helper(self):
         with mock.patch("sys.platform", "linux"):

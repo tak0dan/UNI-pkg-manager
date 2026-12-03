@@ -2,7 +2,8 @@
 #
 #   irm https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.ps1 | iex
 #
-# What it does: finds a Python new enough for uni (installs it with winget or from python.org if missing),
+# What it does: installs winget when it is missing (for this user, no administrator rights),
+# finds a Python new enough for uni (installs it with winget or from python.org if missing),
 # puts uni into its own environment under %LOCALAPPDATA%\uni, adds the `uni` and `sunstore`
 # commands to your PATH, then scans the system and ranks winget first.
 # No administrator rights are needed. The newest release is installed; set $env:UNI_REF to
@@ -10,7 +11,8 @@
 #
 # A new version is built next to the old one and switched in only after it works, so a failed
 # installation leaves the previous one untouched. Log: %LOCALAPPDATA%\uni\install.log
-# $env:UNI_CLOSE_WAIT: seconds to wait for you to close a running uni (default 60).
+# $env:UNI_CLOSE_WAIT: seconds to wait for you to close a running uni (default 60); after that it is
+# closed for you, unless $env:UNI_NO_FORCE_CLOSE is 1. $env:UNI_SKIP_WINGET=1: do not install winget.
 #
 # This file must stay pure ASCII and must never call `exit` (it runs through `irm | iex`).
 #
@@ -327,10 +329,23 @@
         if ($env:UNI_CLOSE_WAIT -match '^\d{1,4}$') { $limit = [int]$env:UNI_CLOSE_WAIT }
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $told = $false
+        $forced = $false
         while ($true) {
             $running = @(Get-BlockingProcess)
             if ($running.Count -eq 0) { return }
             if ($clock.Elapsed.TotalSeconds -ge $limit) {
+                # Our own programs: closing them is what the person was asked to do. A window gets the
+                # chance to close by itself first; what is left after that is stopped.
+                if ($env:UNI_NO_FORCE_CLOSE -ne '1' -and -not $forced) {
+                    $forced = $true
+                    $ids = @($running | ForEach-Object { if ($_ -match 'process (\d+)\]$') { [int]$Matches[1] } })
+                    Write-Note "Still running after $limit seconds. Closing: $($running -join '; ')"
+                    foreach ($id in $ids) { try { [void](Get-Process -Id $id -ErrorAction Stop).CloseMainWindow() } catch { } }
+                    Start-Sleep -Seconds 5
+                    foreach ($id in $ids) { try { Stop-Process -Id $id -Force -ErrorAction Stop; Write-Log "stopped process $id" } catch { } }
+                    Start-Sleep -Seconds 2
+                    continue
+                }
                 throw "Close these programs, then run the installer again: $($running -join '; '). Nothing was changed."
             }
             if (-not $told) {
@@ -425,6 +440,37 @@
     function Update-SessionPath {
         $parts = @($env:Path, [Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'))
         $env:Path = (($parts -join ';') -split ';' | Where-Object { $_ } | Select-Object -Unique) -join ';'
+    }
+
+    # winget is how uni installs Windows programs and reaches the Microsoft Store. Some Windows 10
+    # installations lack it (or its App Installer was removed). Microsoft's Repair-WinGetPackageManager
+    # installs it for this user with its dependencies; the bare bundle from aka.ms is the fallback.
+    # Never fatal: uni works without winget, only with fewer sources.
+    function Install-Winget {
+        if (Get-Command winget -CommandType Application -ErrorAction SilentlyContinue) { return }
+        if ($env:UNI_SKIP_WINGET -eq '1') { Write-Note 'winget is missing (UNI_SKIP_WINGET=1: not installing it)'; return }
+        Write-Step 'Installing winget (Windows Package Manager)'
+        $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $repair = "`$ErrorActionPreference = 'Stop'; `$ProgressPreference = 'SilentlyContinue'; " +
+            "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
+            "Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null; " +
+            "Install-Module Microsoft.WinGet.Client -Force -Scope CurrentUser -Repository PSGallery -AllowClobber; " +
+            "Import-Module Microsoft.WinGet.Client; Repair-WinGetPackageManager -Latest -Force"
+        $bundle = "`$ErrorActionPreference = 'Stop'; `$ProgressPreference = 'SilentlyContinue'; " +
+            "Invoke-WebRequest -UseBasicParsing -Uri https://aka.ms/getwinget -OutFile `$env:TEMP\winget.msixbundle; " +
+            "Add-AppxPackage `$env:TEMP\winget.msixbundle"
+        foreach ($script in $repair, $bundle) {
+            $code = Invoke-Setup $powershell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "& { $script }") 15
+            Update-SessionPath
+            $links = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'
+            if (Test-Path -LiteralPath (Join-Path $links 'winget.exe')) {
+                if (($env:Path -split ';') -notcontains $links) { $env:Path = "$env:Path;$links" }
+                Write-Note 'winget is installed'
+                return
+            }
+            Write-Log "winget installation attempt ended with exit code $code"
+        }
+        Write-Note 'winget could not be installed. uni works without it; the Sunshine Store can try again (Settings > Sources).'
     }
 
     function Install-PythonWithWinget {
@@ -619,6 +665,8 @@
         }
 
         $pythonNeeds.Minor = Get-RequiredPython $source
+
+        Install-Winget
 
         Write-Step "Looking for Python 3.$($pythonNeeds.Minor) or newer"
         $pythons = @(Find-Python)
