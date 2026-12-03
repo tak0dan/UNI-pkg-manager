@@ -18,6 +18,12 @@ TOGGLES_LINUX = ("flatpak", "snap", "aur", "nix", "appimage", "brew")
 TOGGLES_WINDOWS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap")
 
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+
+# winget checks the Microsoft Store's certificate against fixed values. A network that inspects TLS
+# (schools, companies, some antivirus) replaces it, and every msstore request fails with this code.
+MSSTORE_PINNING = "0x8a15005e"
+WINGET_NO_PACKAGE = (0x8A150014, 0x8A150014 - (1 << 32))      # Windows reports the code signed or unsigned
+APPINSTALLER_POLICY = r"HKLM\SOFTWARE\Policies\Microsoft\Windows\AppInstaller"
 NIX_INSTALLER = "https://nixos.org/nix/install"
 
 # How each native manager installs a tool.
@@ -72,6 +78,44 @@ def installed(source: str, which=shutil.which) -> bool:
     return which(source) is not None
 
 
+def msstore_problem(which=shutil.which) -> str:
+    """Why the Microsoft Store cannot be reached through winget: "" when it can, "no-winget",
+    "pinning" (see MSSTORE_PINNING) or the error winget printed."""
+    if sys.platform != "win32":
+        return "not-windows"
+    if which("winget") is None:
+        return "no-winget"
+    rc, out = backends.run(["winget", "search", "--id", "9WZDNCRFJ3TJ", "--source", "msstore",
+                            "--accept-source-agreements", "--disable-interactivity"], timeout=90)
+    if MSSTORE_PINNING in out.lower():
+        return "pinning"
+    if rc == 0 or rc in WINGET_NO_PACKAGE:
+        return ""
+    lines = [line.split("\r")[-1].strip() for line in out.splitlines()]
+    return next((line for line in reversed(lines) if line and set(line) - set("-\\|/ ")), f"winget exited with {rc}")
+
+
+def _msstore_recipe(which) -> Setup:
+    problem = msstore_problem(which)
+    if problem == "no-winget":
+        plan = bootstrap.recipe("winget", {m for m in bootstrap.WINDOWS_TARGETS if which(m)})
+        return Setup("msstore", plan.steps, ["The Microsoft Store is reached through winget, which is missing here.",
+                                             *plan.description], plan.manual)
+    if problem == "pinning":
+        return Setup("msstore", [
+            bootstrap.elevated(["reg", "add", APPINSTALLER_POLICY, "/v", "EnableBypassCertificatePinningForMicrosoftStore",
+                                "/t", "REG_DWORD", "/d", "1", "/f"], "Let winget reach the Microsoft Store on this network"),
+            Step(["winget", "source", "update", "--name", "msstore"], label="winget source update"),
+        ], ["The Microsoft Store app is installed, but winget cannot reach the store: the network replaces the store's "
+            f"security certificate (error {MSSTORE_PINNING}), as networks that inspect encrypted traffic do.",
+            "Fix: turn on Microsoft's policy EnableBypassCertificatePinningForMicrosoftStore. winget then accepts "
+            "the certificate this network presents. Windows asks for administrator permission."])
+    if problem:
+        return Setup("msstore", [bootstrap.elevated(["winget", "source", "reset", "--force"], "winget source reset")],
+                     [f"winget cannot reach the Microsoft Store: {problem}", "Resetting winget's sources usually helps."])
+    return Setup("msstore", [], ["The Microsoft Store already works through winget."])
+
+
 def _wsl_has_distro() -> bool:
     rc, out = backends.run(["wsl", "-e", "sh", "-c", "command -v apt-get"], timeout=40)
     return rc == 0 and "apt-get" in out
@@ -79,17 +123,16 @@ def _wsl_has_distro() -> bool:
 
 def _wsl_recipe(source: str, which) -> Setup:
     why = f"{source} is a Linux technology. On Windows it runs inside WSL (Windows Subsystem for Linux)."
-    if which("wsl") is None or not _wsl_has_distro():
-        return Setup(source, notes=[
-            why,
-            "No WSL distribution with apt was found. In an administrator terminal run:",
-            "    wsl --install -d Ubuntu",
-            f"Restart Windows, finish the Ubuntu setup, then enable {source} again.",
-        ], manual=True)
     root = ["wsl", "-u", "root", "-e"]
-    steps = [Step([*root, "apt-get", "update"]),
+    steps, notes = [], [why]
+    if which("wsl") is None or not _wsl_has_distro():
+        # Windows asks for permission, may need a restart, and Ubuntu opens once to create a Linux user.
+        steps.append(bootstrap.elevated(["wsl", "--install", "-d", "Ubuntu"], "Install WSL with Ubuntu"))
+        notes += ["WSL with Ubuntu is installed first. Windows asks for administrator permission.",
+                  "When Ubuntu opens, choose a Linux user name and password, then type exit.",
+                  f"If Windows asks to restart, restart, then set up {source} again: the rest is done then."]
+    steps += [Step([*root, "apt-get", "update"]),
              Step([*root, "apt-get", "install", "-y", "flatpak" if source == "flatpak" else "snapd"])]
-    notes = [why]
     if source == "flatpak":
         steps.append(Step([*root, "flatpak", "remote-add", "--if-not-exists", "flathub", FLATHUB_REPO]))
         notes.append("Graphical Flatpak apps open as Windows windows through WSLg.")
@@ -97,8 +140,8 @@ def _wsl_recipe(source: str, which) -> Setup:
         # snapd needs systemd, which WSL starts only when asked to.
         script = ("grep -qs '^systemd=true' /etc/wsl.conf || "
                   "printf '\\n[boot]\\nsystemd=true\\n' >> /etc/wsl.conf")
-        steps.insert(0, Step([*root, "sh", "-c", script]))
-        steps.insert(1, Step(["wsl", "--shutdown"]))
+        at = len(steps) - 2                       # after WSL itself, before apt
+        steps[at:at] = [Step([*root, "sh", "-c", script]), Step(["wsl", "--shutdown"])]
         notes.append("This turns on systemd in WSL and restarts WSL.")
     return Setup(source, steps, notes)
 
@@ -107,6 +150,8 @@ def recipe(source: str, which=shutil.which) -> Setup:
     if source not in toggles():
         return Setup(source, notes=[f"'{source}' cannot be switched on here; choose one of "
                                     f"{', '.join(toggles())}"], manual=True)
+    if sys.platform == "win32" and source == "msstore":      # winget alone is not enough: it must reach the store
+        return _msstore_recipe(which)
     if installed(source, which):
         steps = []
         if source == "flatpak" and sys.platform != "win32":
@@ -114,8 +159,6 @@ def recipe(source: str, which=shutil.which) -> Setup:
         return Setup(source, steps, [f"{source} is already installed."])
 
     if sys.platform == "win32":
-        if source == "msstore":
-            return Setup(source, notes=["The Microsoft Store is reached through winget. Install winget first."], manual=True)
         if source in ("flatpak", "snap"):
             return _wsl_recipe(source, which)
         present = {m for m in bootstrap.WINDOWS_TARGETS if which(m)}

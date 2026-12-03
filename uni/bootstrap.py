@@ -58,16 +58,42 @@ def _powershell(script: str, label: str) -> Step:
     return Step([*POWERSHELL, script], root=False, label=label)
 
 
+def _ps_quote(text: str) -> str:
+    return "'" + text.replace("'", "''") + "'"
+
+
+def elevated(argv: list[str], label: str) -> Step:
+    """A command run as administrator on Windows: Windows asks first (UAC). The step ends with the
+    command's own exit code; 1223 means permission was not given."""
+    args = ",".join(_ps_quote(a) for a in argv[1:]) or "@()"
+    script = (f"try {{ $p = Start-Process -FilePath {_ps_quote(argv[0])} -ArgumentList {args} -Verb RunAs -Wait "
+              "-PassThru -ErrorAction Stop } catch { Write-Host 'Administrator permission was not given.'; exit 1223 }; "
+              "exit $p.ExitCode")
+    return Step([*POWERSHELL, script], root=False, label=label + " (as administrator)")
+
+
+# Microsoft's own way to install or repair winget for this user, with its dependencies
+# (VCLibs, UI.Xaml), which a bare Add-AppxPackage of the bundle lacks on a fresh Windows 10.
+WINGET_REPAIR = ("$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; "
+                 "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; "
+                 "Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null; "
+                 "Install-Module Microsoft.WinGet.Client -Force -Scope CurrentUser -Repository PSGallery -AllowClobber; "
+                 "Import-Module Microsoft.WinGet.Client; Repair-WinGetPackageManager -Latest -Force")
+
+
 def recipe(target: str, present: set[str]) -> Recipe | None:
     """How to install `target`, given the managers already present (backend ids)."""
     if target in LINUX_TARGETS:
         return Recipe(target, [], [f"{target} is missing.", LINUX_MANUAL[target]], manual=True)
+    extra: list[Step] = []
     if target == "winget":
-        source = _powershell(
+        source = _powershell(WINGET_REPAIR, "Repair-WinGetPackageManager (Microsoft.WinGet.Client, from the PowerShell Gallery)")
+        extra = [_powershell(
+            "$ProgressPreference = 'SilentlyContinue'; "
             "Invoke-WebRequest -Uri https://aka.ms/getwinget -OutFile $env:TEMP\\winget.msixbundle; "
             "Add-AppxPackage $env:TEMP\\winget.msixbundle",
             f"from source: {WINGET_SOURCE_URL}",
-        )
+        )]
         via = ("choco", ["choco", "install", "winget", "-y"], "choco install winget")
     elif target == "choco":
         source = _powershell(
@@ -91,11 +117,14 @@ def recipe(target: str, present: set[str]) -> Recipe | None:
     via_backend, via_argv, via_text = via
     description = [f"{target} is not installed."]
     if via_backend in present:
-        first = Step(via_argv, root=False, label=via_text, fallback=[source])
+        first = Step(via_argv, root=False, label=via_text, fallback=[source, *extra])
         description.append(f"Try: {via_text} (through {via_backend}).")
         description.append(f"If that fails: {source.label}.")
+        description += [f"If that fails too: {s.label}." for s in extra]
         return Recipe(target, [first], description)
     description.append(f"Install it: {source.label}.")
+    description += [f"If that fails: {s.label}." for s in extra]
+    source.fallback = list(extra)
     return Recipe(target, [source], description)
 
 
