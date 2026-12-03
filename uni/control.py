@@ -10,13 +10,13 @@ from datetime import datetime
 
 from . import config, resolver
 from .backends import BackendError
-from .engine import history, preview, rules as unirules, updates, versions
+from .engine import buildfiles, history, preview, rules as unirules, updates, upkeep, versions
 from .queue import Action, Queue
 from .render import emit_json, table, warn
 from .sunshine_anim import spin
 from .transaction import UnsafeCommand, execute
 
-NAMES = ("updates", "rules", "versions", "downgrade", "reinstall", "history")
+NAMES = ("updates", "rules", "versions", "downgrade", "reinstall", "history", "orphans", "clean", "pacnew", "buildfile")
 
 
 def add_parsers(sub, run_flags) -> None:
@@ -56,6 +56,21 @@ def add_parsers(sub, run_flags) -> None:
         h.add_parser(name).add_argument("id")
     h.add_parser("export").add_argument("file")
     h.add_parser("clear").add_argument("-y", "--yes", action="store_true")
+    for name in ("orphans", "clean"):
+        a = sub.add_parser(name)
+        a.add_argument("--from", dest="source")
+        run_flags(a)
+        if name == "orphans":
+            a.add_argument("--remove", action="store_true")
+            a.add_argument("--json", action="store_true")
+        else:
+            a.add_argument("--keep", type=int, help="versions of each package to keep (pacman)")
+    sub.add_parser("pacnew").add_argument("--json", action="store_true")
+    a = sub.add_parser("buildfile")
+    a.add_argument("name")
+    a.add_argument("--from", dest="source", help="aur or pacman (default: official first, then the AUR)")
+    a.add_argument("--file", default="PKGBUILD")
+    a.add_argument("--json", action="store_true")
     for name in ("versions", "downgrade", "reinstall"):
         a = sub.add_parser(name)
         a.add_argument("name")
@@ -96,7 +111,7 @@ def _updates(args, ctx) -> int:
         checked = datetime.now().timestamp()
     offered, hidden = unirules.apply([i for r in reports for i in r.items], rules, date.today())
     failed = [r for r in reports if not r.ok]
-    code = 1 if failed or not reports else 0
+    code = 1 if any(r.supported for r in failed) or not reports else 0
     if args.events:
         print(json.dumps({"v": 1, "type": "done", "code": code, "offered": len(offered), "hidden": len(hidden)}))
         return code
@@ -233,6 +248,60 @@ def _yes(question: str) -> bool:
         return False
 
 
+def _upkeep(args, cfg: dict, ctx) -> int:
+    source = _source(args, ctx)
+    backend = ctx.backends[source]
+    args.name = source
+    if args.command == "clean":
+        steps = upkeep.clean(backend, args.keep, args.yes)
+        return run_confirmed(steps, cfg, args, source, f"clean {source}", "Delete cached downloads?")
+    found = upkeep.orphans(backend)
+    if args.json:
+        emit_json(found)
+    else:
+        print("\n".join(found) or "no unneeded packages")
+    if not args.remove or not found:
+        return 0
+    steps = upkeep.remove_orphans(backend, found, args.yes)
+    return run_confirmed(steps, cfg, args, source, f"orphans {source}", f"Remove these {len(found)} packages?")
+
+
+def _pacnew(args) -> int:
+    found, unread = upkeep.leftovers()
+    if args.json:
+        emit_json({"files": found, "unreadable_folders": unread})
+        return 0
+    print("\n".join(map(preview.clean, found)) or "no settings files are waiting to be merged")
+    if unread:
+        warn(f"{unread} folder(s) could not be read without root and were not searched")
+    return 0
+
+
+def _buildfile(args, ctx) -> int:
+    sources = [ctx.concrete(args.source)] if args.source else ["pacman", "aur"]
+    for number, source in enumerate(sources, 1):
+        try:
+            with spin("Fetching the build file", animate=not (args.json or ctx.verbose)):
+                found = buildfiles.fetch(args.name, source, args.file)
+            break
+        except buildfiles.BuildFileError as exc:
+            if number == len(sources) or "is not in" not in str(exc):
+                warn(f"{preview.clean(args.name)}: {preview.clean(str(exc))}")
+                return 3 if "not " in str(exc) else 1
+    if args.json:
+        emit_json(asdict(found))
+        return 0
+    print(found.text)
+    note = f"\n{found.file} of {found.name} ({found.source}, built as {found.base}): {found.url}"
+    warn(note.strip())
+    if found.install_file:
+        warn(f"it also runs an install script: uni buildfile {found.name} --from {found.source} "
+             f"--file {found.install_file}")
+    for risk in found.warnings:
+        warn(f"look at line {risk['line']}: {risk['why']}: {risk['text']}")
+    return 0
+
+
 def main(args, cfg: dict, ctx: resolver.Context) -> int:
     try:
         if args.command == "updates":
@@ -241,6 +310,12 @@ def main(args, cfg: dict, ctx: resolver.Context) -> int:
             return _rules(args, ctx)
         if args.command == "history":
             return _history(args)
+        if args.command in ("orphans", "clean"):
+            return _upkeep(args, cfg, ctx)
+        if args.command == "pacnew":
+            return _pacnew(args)
+        if args.command == "buildfile":
+            return _buildfile(args, ctx)
         source = _source(args, ctx)
         backend = ctx.backends[source]
         if args.command == "versions":

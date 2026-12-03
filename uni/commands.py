@@ -32,6 +32,8 @@ HELP = """maintenance commands:
   uni queue list | clear [--finished] | run [-y] [--dry-run] [--events]
   uni queue move ID next|last|up|down | remove ID | cancel ID|--all | retry ID|--all
   uni history [list | show ID | rerun ID | revert ID | export FILE | clear]
+  uni orphans [--remove]      uni clean [--keep N]      (both take --from S)      uni pacnew
+  uni buildfile NAME [--from aur|pacman] [--file F]    read a build script before installing
   uni migrate [--dry-run] [-y] [--reinstall-managed] [--export FILE | --import FILE]   (Windows)"""
 
 

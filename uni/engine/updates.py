@@ -39,6 +39,7 @@ class Report:
     items: list[Item] = field(default_factory=list)
     error: str = ""
     seconds: float = 0.0
+    supported: bool = True  # False: uni has no way to list this source's updates (still not "up to date")
 
 
 def _ask(backend, argv: list[str], ok: tuple = (0,), empty: tuple = (), timeout: int = 180) -> str:
@@ -219,6 +220,7 @@ def check_source(backend) -> Report:
     report = Report(backend.id, True)
     try:
         if backend.id not in LISTERS:
+            report.supported = False
             raise BackendError(backend.id, "uni cannot list updates for this source")
         report.items = LISTERS[backend.id](backend)
         if backend.id in ROOT:

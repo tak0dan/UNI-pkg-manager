@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import backends, config, configfile, detect, migrate, scan, sources_setup, update
 from .names import foreign_manager
-from .engine import history, updates
+from .engine import history, updates, upkeep
 from .queue import Queue, QueueBusy, compose
 from .render import record
 from .term import Dialog, Item, Screen, handle
@@ -288,7 +288,7 @@ def run_update(found, cfg: dict, yes: bool = False, once: frozenset = frozenset(
     found, notes, guarded = updates.guard(found, backends.make_backends(cfg), yes, once)
     for note in notes:
         print(note)
-    results = []
+    results, began = [], time.time()
     for source, steps in found:
         print(f"\n== {source} ==")
         started, info = time.time(), {}
@@ -297,6 +297,9 @@ def run_update(found, cfg: dict, yes: bool = False, once: frozenset = frozenset(
                        snapshot=info.get("snapshot"))
         results.append((source, rc))
         record({"type": "transaction", "op": "update", "syntax": "uni", "resolved": [source], "rc": rc})
+    new_files = upkeep.leftovers(since=began)[0] if any(s in upkeep.ORPHANS for s, _ in results) else []
+    if new_files:
+        print(f"\n{len(new_files)} new settings file(s) are waiting to be merged: uni pacnew")
     print("\nUpdate summary")
     for source, rc in results:
         print(f"  {source:<8} {'ok' if rc == 0 else f'failed (exit {rc})'}")
