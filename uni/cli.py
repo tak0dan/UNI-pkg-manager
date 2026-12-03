@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import os
 import re
 import shutil
 import sys
@@ -449,7 +450,23 @@ def _welcome() -> int:
     print(f"uni {__version__}: one command line for every package manager on this computer\n")
     print(full_usage())
     print(f"\n{gui_hint()}")
-    return EXIT_OK
+    return _offer_store()
+
+
+def _offer_store() -> int:
+    """After the welcome: Enter opens the terminal store. Only on a real terminal with the store installed."""
+    from .engine import browser
+
+    if not (sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty()):
+        return EXIT_OK                       # in a script there is nobody to press Enter
+    if os.environ.get(browser._LOOP) or not browser.find_launcher():
+        return EXIT_OK
+    try:
+        input("\nPress Enter to open the terminal store (Ctrl+C to stay in the shell)... ")
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return EXIT_OK
+    return browser.main([])
 
 
 def main(argv: list[str] | None = None, prog: str | None = None) -> int:

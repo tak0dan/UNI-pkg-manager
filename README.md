@@ -12,7 +12,8 @@ uni --as flatpak install com.discordapp.Discord --dry-run
 ```
 
 Type `uni` (or `sunstore`, `uni cli`, `uni-cli`) with nothing after it: it shows the commands and how to
-open or get Sunshine Store. UNI itself has no full-screen store; that is the store's.
+open or get Sunshine Store. On a real terminal with the store installed, pressing Enter then opens the
+terminal store (Ctrl+C stays in the shell). UNI itself has no full-screen store; that is the store's.
 
 Design notes: [UNI_DESIGN.md](UNI_DESIGN.md).
 

@@ -167,6 +167,37 @@ class BareCommand(unittest.TestCase):
             self.assertIn("usage:", text)
             self.assertIn("Sunshine Store", text)
 
+    def test_enter_opens_the_terminal_store_only_on_a_terminal_that_has_it(self):
+        from uni.engine import browser
+
+        def run(tty, launcher, env=None, answer=""):
+            asked, opened = [], []
+
+            def ask(prompt):
+                asked.append(prompt)
+                if answer is None:
+                    raise KeyboardInterrupt
+                return answer
+
+            class Out(io.StringIO):
+                def isatty(self):
+                    return tty
+
+            with redirect_stdout(Out()), mock.patch.object(cli.sys, "stdin", mock.Mock(isatty=lambda: tty)), \
+                    mock.patch("builtins.input", ask), mock.patch.dict(os.environ, env or {}), \
+                    mock.patch.object(system, "rescan_after_update", lambda: None), \
+                    mock.patch.object(browser, "find_launcher", lambda: launcher), \
+                    mock.patch.object(browser, "main", lambda argv: opened.append(argv) or 7):
+                os.environ.pop(browser._LOOP, None) if not env else None
+                code = cli.main([], "uni")
+            return code, len(asked), len(opened)
+
+        self.assertEqual(run(True, "/x/sunshine-store-tui"), (7, 1, 1))
+        self.assertEqual(run(True, "/x/sunshine-store-tui", answer=None), (0, 1, 0))
+        self.assertEqual(run(False, "/x/sunshine-store-tui"), (0, 0, 0))
+        self.assertEqual(run(True, None), (0, 0, 0))
+        self.assertEqual(run(True, "/x/sunshine-store-tui", {browser._LOOP: "1"}), (0, 0, 0))
+
     def test_cli_prefix_reaches_the_same_commands(self):
         for prog, argv in (("uni", ["cli", "--version"]), ("uni-cli", ["--version"]), ("sunstore", ["cli", "-V"])):
             self.assertEqual(self.run_cli(argv, prog), (0, f"uni {cli.__version__}\n"), (prog, argv))
