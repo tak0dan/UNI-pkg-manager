@@ -450,7 +450,9 @@
         if (Get-Command winget -CommandType Application -ErrorAction SilentlyContinue) { return }
         if ($env:UNI_SKIP_WINGET -eq '1') { Write-Note 'winget is missing (UNI_SKIP_WINGET=1: not installing it)'; return }
         Write-Step 'Installing winget (Windows Package Manager)'
-        $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        # Windows PowerShell 5.1 by name: Repair-WinGetPackageManager and Add-AppxPackage need it, also under pwsh
+        $powershell = (Get-Command powershell.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+        if (-not $powershell) { Write-Note 'Windows PowerShell was not found, so winget cannot be installed'; return }
         $repair = "`$ErrorActionPreference = 'Stop'; `$ProgressPreference = 'SilentlyContinue'; " +
             "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
             "Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null; " +
