@@ -8,6 +8,7 @@ url="https://github.com/tak0dan/UNI-pkg-manager"
 license=('GPL-3.0-or-later')
 depends=('python' 'python-rapidfuzz' 'python-rich' 'python-pip' 'npm' 'polkit' 'libarchive')
 optdepends=('sunshine-store: the store on top of UNI, as a window and in the terminal'
+            'python-textual: full-screen picker for install and remove'
             'pnpm: the pnpm package source'
             'python-pipx: pip applications in environments of their own')
 makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')

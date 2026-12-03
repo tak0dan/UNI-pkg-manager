@@ -26,6 +26,7 @@ from .transaction import UnsafeCommand, execute
 USAGE = """usage:
   uni install NAME...   uni remove NAME...   uni search TERM...
   uni detect            uni log [-n COUNT]
+  (in a terminal, install and remove open a picker when textual is installed; UNI_PLAIN=1 asks plainly)
   uni cli ...           the same commands (also: uni-cli ...)
   language packages only when named: uni install --from npm|pnpm|pip NAME
   (`sunstore` is the same program; pacman, apt, dnf, zypper, flatpak, winget, choco, scoop and brew
@@ -302,6 +303,7 @@ def _run_transaction(intent: Intent, ctx: resolver.Context, cfg: dict) -> int:
                    and not (intent.yes or intent.json_out or intent.dry_run))
     if interactive:
         from . import interactive as questions
+        from . import tui
 
         outcome: dict = {}
 
@@ -311,7 +313,10 @@ def _run_transaction(intent: Intent, ctx: resolver.Context, cfg: dict) -> int:
             record({"type": "transaction", "op": intent.op, "syntax": intent.syntax,
                     "resolved": [c.describe() for _, c in plan.items], "rc": rc, "log": path})
 
-        rc = questions.run(d, ctx, cfg, confirm_foreign, on_done)
+        if tui.usable():
+            rc = tui.run_job(tui.Job(d, ctx, cfg, on_done))
+        else:
+            rc = questions.run(d, ctx, cfg, confirm_foreign, on_done)
         if outcome:
             names = " ".join(c.ref for _, c in outcome["plan"].items)
             if outcome["plan"].steps:
