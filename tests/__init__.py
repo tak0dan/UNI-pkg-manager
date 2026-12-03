@@ -24,3 +24,10 @@ system.linux_sources = _pretend(system.linux_sources)
 system.available_sources = _pretend(system.available_sources)
 system.family = _pretend(system.family, takes_tools=False)
 helper.system = lambda: ("pacman", False)
+
+
+# the history and the queue of a test run never go into the real user's state folder
+import atexit, os, shutil, tempfile   # noqa: E401,E402
+
+os.environ["XDG_STATE_HOME"] = tempfile.mkdtemp(prefix="uni-test-state-")
+atexit.register(shutil.rmtree, os.environ["XDG_STATE_HOME"], True)

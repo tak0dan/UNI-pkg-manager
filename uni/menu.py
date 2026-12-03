@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
+import subprocess
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 from . import backends, config, configfile, detect, migrate, scan, sources_setup, update
 from .names import foreign_manager
-from .engine import updates
-from .queue import Queue, compose
+from .engine import history, updates
+from .queue import Queue, QueueBusy, compose
 from .render import record
 from .term import Dialog, Item, Screen, handle
-from .transaction import execute
+from .transaction import arun, execute
 
 DESCRIPTIONS = {
     "winget": "winget (Windows Package Manager)",
@@ -197,7 +200,7 @@ class Menu:
                     f"{' '.join(foreign)} is not this system's package manager.",
                     "It would put another distribution's packages over this one. Really run it?"]):
                 return
-            self.shell(lambda: run_queue(queue, self.cfg))
+            self.shell(lambda: run_queue(queue, self.cfg, allow_foreign=True))  # asked above
 
     def page_scan(self) -> None:
         result = scan.scan(self.cfg)
@@ -264,8 +267,10 @@ class Menu:
 
 def enable_source(source: str, setup, cfg: dict, config_path: Path | None = None) -> int:
     """Run a setup recipe and switch the source on only when every step worked."""
+    started = time.time()
     rc = execute(setup.steps, {**cfg, "safety": {**cfg["safety"], "snapper": False}},
                  dry_run=False, label=f"enable {source}")
+    history.record("enable", [{"source": source, "name": source}], [s.argv for s in setup.steps], rc, started)
     if rc == 0:
         configfile.set_source(source, enabled=True, path=config_path)
     record({"type": "transaction", "op": "enable", "syntax": "uni", "resolved": [source], "rc": rc})
@@ -286,7 +291,10 @@ def run_update(found, cfg: dict, yes: bool = False, once: frozenset = frozenset(
     results = []
     for source, steps in found:
         print(f"\n== {source} ==")
-        rc = execute(steps, update_cfg(source, cfg), dry_run=False, label=f"update {source}")
+        started, info = time.time(), {}
+        rc = execute(steps, update_cfg(source, cfg), dry_run=False, label=f"update {source}", info=info)
+        history.record("update", [{"source": source, "name": "*"}], [s.argv for s in steps], rc, started,
+                       snapshot=info.get("snapshot"))
         results.append((source, rc))
         record({"type": "transaction", "op": "update", "syntax": "uni", "resolved": [source], "rc": rc})
     print("\nUpdate summary")
@@ -295,20 +303,37 @@ def run_update(found, cfg: dict, yes: bool = False, once: frozenset = frozenset(
     return 0 if guarded and all(rc == 0 for _, rc in results) else 1
 
 
-def run_queue(queue: Queue, cfg: dict, yes: bool = False, dry_run: bool = False) -> int:
+def run_queue(queue: Queue, cfg: dict, yes: bool = False, dry_run: bool = False, allow_foreign: bool = False,
+              on_event=None) -> int:
+    """`on_event` switches to captured output: every event of the run is handed to it."""
     actions = queue.load()
     if not actions:
         print("the queue is empty")
         return 0
-    steps = compose(actions, backends.make_backends(cfg), yes=yes)
-    rc = execute(steps, cfg, dry_run=dry_run, label=f"queue of {len(actions)}")
-    if not dry_run:
-        record({"type": "transaction", "op": "queue", "syntax": "uni",
-                "resolved": [f"{a.op} {a.source}:{a.ref}" for a in actions], "rc": rc})
-        if rc == 0:
-            queue.clear()
-        else:
-            print("The queue was kept; fix the problem and run it again.")
+    available = backends.make_backends(cfg)
+    if dry_run:
+        return execute(compose(actions, available, yes=yes), cfg, dry_run=True, label=f"queue of {len(actions)}")
+    native = detect.probe(set(available)).native
+
+    def run(steps, label, info, emit):
+        if on_event is None:
+            return execute(steps, cfg, dry_run=False, label=label, info=info)
+        return asyncio.run(arun(steps, cfg, label, emit,
+                                lambda argv: subprocess.run(argv, check=False).returncode, info))
+
+    def say(event):
+        if event["type"] == "done" and "ok" in event and not event["ok"]:
+            print(f"queue item {event['op']}: {event['reason']}")
+
+    try:
+        rc = queue.run(available, run, native, yes, allow_foreign, on_event=on_event or say)
+    except QueueBusy as exc:
+        print(f"uni: {exc}", file=sys.stderr)
+        return 1
+    record({"type": "transaction", "op": "queue", "syntax": "uni",
+            "resolved": [f"{a.op} {a.source}:{a.ref}" for a in actions], "rc": rc})
+    if rc and on_event is None:
+        print("What did not succeed is kept in the queue (uni queue list); fix the problem and run it again.")
     return rc
 
 
@@ -316,7 +341,9 @@ def run_migration(items: list[migrate.Item], cfg: dict) -> int:
     results = []
     for item in items:
         print(f"\n== {item.name} ==")
-        rc = execute([migrate.step_for(item)], cfg, dry_run=False, label=f"migrate {item.name}")
+        step, started = migrate.step_for(item), time.time()
+        rc = execute([step], cfg, dry_run=False, label=f"migrate {item.name}")
+        history.record("migrate", [{"source": item.provider, "name": item.package}], [step.argv], rc, started)
         results.append((item, rc))
         record({"type": "transaction", "op": "migrate", "syntax": "uni",
                 "resolved": [f"{item.provider}:{item.package}"], "rc": rc})

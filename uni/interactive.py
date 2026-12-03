@@ -43,7 +43,8 @@ def _pick(d: Draft, res, ctx: resolver.Context) -> Candidate | None:
 
 
 def run(d: Draft, ctx: resolver.Context, cfg: dict, confirm_foreign: Callable[[list[str], bool], bool],
-        on_done: Callable[[Plan, int, list[str]], None]) -> int:
+        on_done: Callable[[Plan, int, list[str]], None],
+        before_run: Callable[[Plan, dict], None] = lambda plan, info: None) -> int:
     """Returns the transaction's exit code. `on_done` is called once something was decided and run."""
     for res in d.resolutions:
         for note in res.notes:
@@ -87,6 +88,8 @@ def run(d: Draft, ctx: resolver.Context, cfg: dict, confirm_foreign: Callable[[l
         return 1
 
     output: list[str] = []
+    info: dict = {}
+    before_run(plan, info)
 
     def emit(line: str) -> None:
         output.append(line)
@@ -94,7 +97,7 @@ def run(d: Draft, ctx: resolver.Context, cfg: dict, confirm_foreign: Callable[[l
 
     try:
         rc = asyncio.run(arun(plan.steps, cfg, plan.label, emit,
-                              lambda argv: subprocess.run(argv, check=False).returncode))
+                              lambda argv: subprocess.run(argv, check=False).returncode, info))
     except UnsafeCommand as exc:
         emit(str(exc))
         rc = 4

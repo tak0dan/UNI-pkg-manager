@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 from . import backends, config, configfile, control, detect, menu, migrate, resolver, scan, sources_setup, update
 from .engine import updates
 from .names import foreign_manager
-from .queue import Action, Queue
+from .queue import MOVES, Action, Queue
 from .transaction import execute
 from .render import emit_json, warn
 from .sunshine_anim import spin
@@ -27,7 +29,9 @@ HELP = """maintenance commands:
   uni enable SOURCE [-y] [--dry-run]    set up and switch on flatpak, snap, ...
   uni disable SOURCE
   uni queue add install|remove NAME... [--from SOURCE]
-  uni queue list | clear | run [-y] [--dry-run]
+  uni queue list | clear [--finished] | run [-y] [--dry-run] [--events]
+  uni queue move ID next|last|up|down | remove ID | cancel ID|--all | retry ID|--all
+  uni history [list | show ID | rerun ID | revert ID | export FILE | clear]
   uni migrate [--dry-run] [-y] [--reinstall-managed] [--export FILE | --import FILE]   (Windows)"""
 
 
@@ -62,10 +66,20 @@ def _parser(prog: str) -> argparse.ArgumentParser:
     a.add_argument("names", nargs="+")
     a.add_argument("--from", "--with", dest="source")
     a.add_argument("--allow-foreign-manager", dest="allow_foreign", action="store_true")
-    q.add_parser("list")
-    q.add_parser("clear")
+    q.add_parser("list").add_argument("--json", action="store_true")
+    q.add_parser("clear").add_argument("--finished", action="store_true")
+    m = q.add_parser("move")
+    m.add_argument("id", type=int)
+    m.add_argument("where", choices=MOVES)
+    q.add_parser("remove").add_argument("id", type=int)
+    for name in ("cancel", "retry"):
+        m = q.add_parser(name)
+        which = m.add_mutually_exclusive_group(required=True)
+        which.add_argument("id", type=int, nargs="?")
+        which.add_argument("--all", action="store_true", help="every waiting (cancel) or failed (retry) item")
     r = q.add_parser("run")
     run_flags(r)
+    r.add_argument("--events", action="store_true", help="one JSON object per line; needs --yes")
     r.add_argument("--allow-foreign-manager", dest="allow_foreign", action="store_true")
     s = sub.add_parser("migrate")
     run_flags(s)
@@ -88,21 +102,38 @@ def _confirm(question: str, yes: bool) -> bool:
 def _queue(args, cfg: dict, ctx: resolver.Context) -> int:
     queue = Queue()
     if args.action == "list":
-        for a in queue.load():
-            print(f"{a.op:<8} {a.source:<8} {a.ref}")
-        if not queue.load():
+        items = queue.items()
+        if args.json:
+            emit_json([asdict(e) for e in items])
+            return 0
+        for e in items:
+            note = "" if e.state == "waiting" else f"  {e.state}" + (f": {e.reason}" if e.reason else "")
+            print(f"{e.id:>3}  {e.op:<8} {e.source:<8} {e.ref}{note}")
+        if not items:
             print("the queue is empty")
         return 0
     if args.action == "clear":
-        queue.clear()
+        queue.clear_finished() if args.finished else queue.clear()
+        return 0
+    if args.action in ("move", "remove"):
+        queue.move(args.id, args.where) if args.action == "move" else queue.remove(args.id)
+        return 0
+    if args.action in ("cancel", "retry"):
+        count = (queue.cancel if args.action == "cancel" else queue.retry)(args.id)
+        print(f"{count} item(s)")
         return 0
     if args.action == "run":
         from .cli import confirm_foreign
 
+        if args.events and not args.yes:
+            warn("--events cannot answer questions; add --yes")
+            return 4
         foreign = sorted({a.source for a in queue.load() if foreign_manager(a.source, ctx.native)})
         if not args.dry_run and not confirm_foreign(foreign, args.allow_foreign):
             return 4
-        return menu.run_queue(queue, cfg, yes=args.yes, dry_run=args.dry_run)
+        on_event = (lambda e: print(json.dumps({"v": 1, **e}), flush=True)) if args.events else None
+        return menu.run_queue(queue, cfg, yes=args.yes, dry_run=args.dry_run, allow_foreign=True,
+                              on_event=on_event)
     source = ctx.concrete(args.source) if args.source else None
     new = []
     for name in args.names:
@@ -247,6 +278,6 @@ def main(argv: list[str], cfg: dict, ctx: resolver.Context, config_path: Path | 
         if command == "queue":
             return _queue(args, cfg, ctx)
         return _migrate(args, cfg, windows=sys.platform == "win32")
-    except (config.ConfigError, ValueError) as exc:
+    except (config.ConfigError, ValueError, OSError) as exc:
         warn(str(exc))
         return 1

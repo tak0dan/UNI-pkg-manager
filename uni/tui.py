@@ -32,6 +32,8 @@ class Job:
     cfg: dict
     # Called once the run ends: (plan, exit code, every output line).
     on_done: Callable[[Plan, int, list[str]], None] | None = None
+    # Called just before the commands run; a snapshot number is put into the dict.
+    before_run: Callable[[Plan, dict], None] | None = None
 
 
 def usable() -> bool:
@@ -213,7 +215,10 @@ def _app_classes():
                 return self._finish(1, "cancelled before running anything")
 
             self._set_status("running")
-            rc = await arun(plan.steps, cfg, plan.label, self.log_line, self._suspend_run)
+            info: dict = {}
+            if job.before_run is not None:
+                job.before_run(plan, info)
+            rc = await arun(plan.steps, cfg, plan.label, self.log_line, self._suspend_run, info)
             if rc == 0:
                 self._finish(0, "done", plan)
             else:

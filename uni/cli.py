@@ -6,13 +6,14 @@ import dataclasses
 import re
 import shutil
 import sys
+import time
 from dataclasses import asdict
 from pathlib import Path
 
 from . import __version__, backends, config, detect, frontends, planner, resolver
 from .appstream import LazyAppStream
 from .backends import Step
-from .engine import preview
+from .engine import history, preview
 from .frontends import ParseCtx
 from .names import foreign_manager
 from .model import Candidate, Intent, Invalid, Passthrough
@@ -243,11 +244,15 @@ def _run_passthrough(p: Passthrough, ctx: resolver.Context, cfg: dict) -> int:
     run_cfg = cfg
     if p.read_only:  # queries change nothing, so no snapshot is taken
         run_cfg = {**cfg, "safety": {**cfg["safety"], "snapper": False}}
+    started, info = time.time(), {}
     try:
-        rc = execute([step], run_cfg, dry_run=p.dry_run, label=" ".join(p.argv))
+        rc = execute([step], run_cfg, dry_run=p.dry_run, label=" ".join(p.argv), info=info)
     except UnsafeCommand as exc:
         warn(str(exc))
         return EXIT_REFUSED
+    if not (p.read_only or p.dry_run):
+        history.record("passthrough", [{"source": backend.id, "name": "*"}], [step.argv], rc, started,
+                       snapshot=info.get("snapshot"))
     record({"type": "transaction", "op": "passthrough", "syntax": p.syntax, "argv": p.argv, "rc": rc})
     return rc
 
@@ -289,6 +294,18 @@ def _report_resolution(d) -> None:
                 "tie": res.tie, "hints": [c.describe() for c in res.hints], "error": res.error})
 
 
+def _state(plan: Plan, ctx: resolver.Context) -> list[dict]:
+    """The plan's packages and whether each is installed now, for history (and reverting)."""
+    def installed(c):
+        try:
+            return bool(ctx.backends[c.source].installed(c.ref))
+        except (backends.BackendError, OSError):
+            return None
+
+    return [{"source": c.source, "name": c.ref, "version": c.pin or c.version, "before": installed(c)}
+            for _, c in plan.items]
+
+
 def _run_transaction(intent: Intent, ctx: resolver.Context, cfg: dict) -> int:
     """draft -> choices -> plan -> run. Nothing changes before the plan is complete."""
     with spin("Looking up the package", animate=not (intent.json_out or ctx.verbose)):
@@ -306,18 +323,25 @@ def _run_transaction(intent: Intent, ctx: resolver.Context, cfg: dict) -> int:
         from . import tui
 
         outcome: dict = {}
+        started = time.time()
 
         def on_done(plan: Plan, rc: int, output: list[str]) -> None:
             path = write_transaction(intent.op, plan.label, [" ".join(c) for c in plan.commands()], output, rc)
             outcome.update(plan=plan, rc=rc, log=path)
+            if plan.steps:
+                history.record(intent.op, outcome.get("state") or _state(plan, ctx), plan.commands(), rc, started,
+                               output=output, snapshot=outcome.get("info", {}).get("snapshot"))
             record({"type": "transaction", "op": intent.op, "syntax": intent.syntax,
                     "resolved": [c.describe() for _, c in plan.items], "rc": rc, "log": path})
 
+        def before_run(plan: Plan, info: dict) -> None:
+            outcome.update(state=_state(plan, ctx), info=info)
+
         if tui.usable():
-            rc = tui.run_job(tui.Job(d, ctx, cfg, on_done))
+            rc = tui.run_job(tui.Job(d, ctx, cfg, on_done, before_run))
         else:
-            rc = questions.run(d, ctx, cfg, confirm_foreign, on_done)
-        if outcome:
+            rc = questions.run(d, ctx, cfg, confirm_foreign, on_done, before_run)
+        if "plan" in outcome:
             names = " ".join(c.ref for _, c in outcome["plan"].items)
             if outcome["plan"].steps:
                 print(f"done: {intent.op} {names}" if rc == 0 else f"failed: {intent.op} {names} (exit {rc})")
@@ -354,11 +378,15 @@ def _run_transaction(intent: Intent, ctx: resolver.Context, cfg: dict) -> int:
         print(line)
     if not intent.dry_run and not confirm_foreign(plan.foreign, intent.allow_foreign):
         return EXIT_REFUSED
+    state = [] if intent.dry_run else _state(plan, ctx)
+    started, info = time.time(), {}
     try:
-        rc = execute(plan.steps, cfg, dry_run=intent.dry_run, label=plan.label)
+        rc = execute(plan.steps, cfg, dry_run=intent.dry_run, label=plan.label, info=info)
     except UnsafeCommand as exc:
         warn(str(exc))
         return EXIT_REFUSED
+    if not intent.dry_run:
+        history.record(intent.op, state, plan.commands(), rc, started, snapshot=info.get("snapshot"))
     record({"type": "transaction", "op": intent.op, "syntax": intent.syntax, "dry_run": intent.dry_run,
             "resolved": [c.describe() for _, c in plan.items], "rc": rc})
     return rc

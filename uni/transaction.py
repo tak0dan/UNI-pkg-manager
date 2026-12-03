@@ -73,7 +73,7 @@ def _attempts(step: Step) -> list[Step]:
     return [step, *step.fallback]
 
 
-def execute(steps: list[Step], cfg: dict, dry_run: bool, label: str, echo=print) -> int:
+def execute(steps: list[Step], cfg: dict, dry_run: bool, label: str, echo=print, info: dict | None = None) -> int:
     """Plain runner: run (or with dry_run, print) the steps. Returns the first failing exit code."""
     for step in steps:
         check_safe(step)
@@ -101,6 +101,8 @@ def execute(steps: list[Step], cfg: dict, dry_run: bool, label: str, echo=print)
             echo(f"error: snapper pre-snapshot failed; not running the transaction: {proc.stderr.strip()}")
             return 1
         pre_num = proc.stdout.strip()
+        if info is not None:
+            info["snapshot"] = pre_num
 
     rc = 0
     for step in steps:
@@ -144,7 +146,7 @@ async def _stream(argv: list[str], emit: Callable[[str], None]) -> int:
 
 
 async def arun(steps: list[Step], cfg: dict, label: str, emit: Callable[[str], None],
-               suspend: Callable[[list[str]], int]) -> int:
+               suspend: Callable[[list[str]], int], info: dict | None = None) -> int:
     """Capturing runner. `suspend(argv)` runs a command with the terminal handed over and returns its code."""
     for step in steps:
         check_safe(step)
@@ -168,6 +170,8 @@ async def arun(steps: list[Step], cfg: dict, label: str, emit: Callable[[str], N
             return 1
         pre_num = out.strip()
         emit(f"snapshot {pre_num} taken before the transaction")
+        if info is not None:
+            info["snapshot"] = pre_num
 
     rc = 0
     for step in steps:
