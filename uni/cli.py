@@ -12,6 +12,7 @@ from pathlib import Path
 from . import __version__, backends, config, detect, frontends, planner, resolver
 from .appstream import LazyAppStream
 from .backends import Step
+from .engine import preview
 from .frontends import ParseCtx
 from .names import foreign_manager
 from .model import Candidate, Intent, Invalid, Passthrough
@@ -337,14 +338,14 @@ def _run_transaction(intent: Intent, ctx: resolver.Context, cfg: dict) -> int:
         return exc.code
 
     if intent.json_out:
-        emit_json(plan.to_dict())
+        emit_json(plan.to_dict() | {"summary": preview.for_plan(plan).to_dict() if plan.steps else None})
         return EXIT_OK
     if not plan.steps:
         for line in plan.render(cfg["general"]["sudo"]):
             print(line)
         print("nothing to do: every requested package is already installed")
         return EXIT_OK
-    for line in plan.render(cfg["general"]["sudo"]):
+    for line in plan.render(cfg["general"]["sudo"]) + preview.for_plan(plan).render():
         print(line)
     if not intent.dry_run and not confirm_foreign(plan.foreign, intent.allow_foreign):
         return EXIT_REFUSED

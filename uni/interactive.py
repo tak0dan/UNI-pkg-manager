@@ -12,6 +12,7 @@ import subprocess
 from collections.abc import Callable
 
 from . import planner, resolver
+from .engine import preview
 from .model import Candidate
 from .planner import Draft, Plan, PlanError
 from .transaction import UnsafeCommand, arun
@@ -72,7 +73,8 @@ def run(d: Draft, ctx: resolver.Context, cfg: dict, confirm_foreign: Callable[[l
         print(exc.message)
         print("not run: the plan is invalid; nothing was changed")
         return exc.code
-    for line in plan.render(cfg["general"]["sudo"]):
+    summary = preview.for_plan(plan).render() if plan.steps else []
+    for line in plan.render(cfg["general"]["sudo"]) + summary:
         print(line)
     if not plan.steps:
         print("nothing to do: every requested package is already installed")
