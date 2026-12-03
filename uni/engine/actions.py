@@ -21,7 +21,7 @@ from .. import queue as uniq     # noqa: E402
 from .. import detect            # noqa: E402
 
 from .. import update as uniu   # noqa: E402
-from . import helper as rootside, system   # noqa: E402
+from . import helper as rootside, system, updates as uniu_guard, rules as unirules   # noqa: E402
 
 WINDOWS = sys.platform == "win32"
 # Installed by the uni-pkg package, together with its polkit policy.
@@ -103,7 +103,7 @@ def privileged(request: dict, remember: bool) -> list:
     if request.get("remove") or request.get("upgrade") or request.get("install"):
         base = rootside.system()
         for argv in rootside.native_commands(base, request.get("remove", []), request.get("upgrade", False),
-                                             request.get("install", [])):
+                                             request.get("install", []), request.get("hold", [])):
             # pkexec cleans the environment, so apt is told here not to ask questions
             quiet = ["env", "DEBIAN_FRONTEND=noninteractive"] if base[0] == "apt" else []
             out.append(["pkexec", *quiet, os.path.basename(argv[0]), *argv[1:]])
@@ -241,20 +241,54 @@ def _language_updates() -> list:
 
 
 def update_plan(remember: bool = True, helper: str | None = None) -> list:
-    """Update everything: system packages, then the AUR, then Flatpak and Snap."""
+    """Update everything: system packages, then the AUR, then Flatpak and Snap. The update rules
+    apply; a ValueError says which part cannot be updated without breaking one."""
     if WINDOWS:
         backends = {"winget": unib.WingetBackend(), "msstore": unib.MsStoreBackend()}
         if unib.FlatpakBackend().available():
             backends["flatpak"] = unib.FlatpakBackend()
-        found = uniu.sections(backends, yes=True)
+        found = _guarded(uniu.sections(backends, yes=True), backends)
         return [Step(f"Updating with {source}", s.argv, [], s.ok_codes) for source, steps_ in found for s in steps_]
     if detect.is_termux():
-        found = uniu.sections({"pkg": unib.PkgBackend()}, yes=True, native="pkg")
+        backends = {"pkg": unib.PkgBackend()}
+        found = _guarded(uniu.sections(backends, yes=True, native="pkg"), backends)
         return [Step("Updating system packages", s.argv) for _, steps_ in found for s in steps_] + _language_updates()
     helper = aur_helper() if helper is None else helper
-    steps = [Step("Updating system packages", argv) for argv in privileged({"upgrade": True}, remember)]
+    steps = [Step("Updating system packages", argv)
+             for argv in privileged({"upgrade": True, "hold": _held_system()}, remember)]
     if helper:
-        steps.append(Step("Updating AUR packages", [helper, "-Sua", "--noconfirm", "--sudo", "pkexec"]))
+        backends = {"aur": unib.AurBackend({"helper": helper})}
+        aur = unib.Step([helper, "-Sua", "--noconfirm", "--sudo", "pkexec"])
+        steps += [Step("Updating AUR packages", s.argv) for _, made in _guarded([("aur", [aur])], backends)
+                  for s in made]
     if shutil.which("flatpak"):
-        steps.append(Step("Updating Flatpak apps", ["flatpak", "update", "-y", "--noninteractive"]))
+        backends = {"flatpak": unib.FlatpakBackend()}
+        flatpak = unib.Step(["flatpak", "update", "-y", "--noninteractive"])
+        steps += [Step("Updating Flatpak apps",
+                       s.argv if "--noninteractive" in s.argv else [*s.argv, "--noninteractive"])
+                  for _, made in _guarded([("flatpak", [flatpak])], backends) for s in made]
     return steps + _language_updates()
+
+
+def _guarded(found: list, backends: dict) -> list:
+    found, notes, ok = uniu_guard.guard(found, backends, True)
+    if not ok:
+        raise ValueError("; ".join(notes))
+    return found
+
+
+def _held_system() -> list:
+    """The system packages the rules keep out of this upgrade."""
+    try:
+        rules = unirules.load()
+        if not rules:
+            return []
+        manager = rootside.system()[0]
+        if not any(r.source == manager for r in rules):
+            return []
+        held = uniu_guard.hidden_names(unib.REGISTRY[manager](), rules)
+    except (unirules.RulesError, unib.BackendError) as exc:
+        raise ValueError(str(exc)) from exc
+    if held and manager not in rootside.HOLDABLE:
+        raise ValueError(f"update rules hold {manager} packages; update in a terminal with `uni update`")
+    return held[1] if held else []

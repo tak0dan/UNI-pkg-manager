@@ -31,6 +31,7 @@ SNAP = "/usr/bin/snap"
 NAME = re.compile(r"[a-zA-Z0-9@_+][a-zA-Z0-9@._+-]{0,127}")
 LISTS = ("remove", "install", "snap_remove", "snap_install")
 MAX_NAMES = 300
+HOLDABLE = ("pacman", "dnf")  # the managers that can upgrade everything but some packages
 ENV = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C.UTF-8", "TERM": "xterm-256color", "DEBIAN_FRONTEND": "noninteractive"}
 # apt must treat names as names (never as patterns) and keep the user's changed settings files
 APT_OPTIONS = ["-y", "-o", "APT::Cmd::Pattern-Only=true", "-o", "Dpkg::Options::=--force-confdef",
@@ -56,14 +57,16 @@ def system() -> tuple:
     raise ValueError("this system has no package manager the helper knows")
 
 
-def native_commands(base: tuple, remove: list, upgrade: bool, install: list) -> list:
+def native_commands(base: tuple, remove: list, upgrade: bool, install: list, hold: list = ()) -> list:
     manager, rolling = base
+    if hold and manager not in HOLDABLE:
+        raise ValueError(f"the helper cannot hold packages back with {manager}")
     out = []
     if manager == "pacman":
         if remove:
             out.append([PACMAN, "-Rns", "--noconfirm", "--", *remove])
         if upgrade:
-            out.append([PACMAN, "-Syu", "--noconfirm"])
+            out.append([PACMAN, "-Syu", "--noconfirm", *(["--ignore", ",".join(hold)] if hold else [])])
         if install:
             out.append([PACMAN, "-S", "--noconfirm", "--needed", "--", *install])
     elif manager == "apt":
@@ -77,7 +80,7 @@ def native_commands(base: tuple, remove: list, upgrade: bool, install: list) -> 
         if remove:
             out.append([DNF, "remove", "-y", "--", *remove])
         if upgrade:
-            out.append([DNF, "upgrade", "--refresh", "-y"])
+            out.append([DNF, "upgrade", "--refresh", "-y", *([f"--exclude={','.join(hold)}"] if hold else [])])
         if install:
             out.append([DNF, "install", "-y", "--", *install])
     elif manager == "xbps":
@@ -101,7 +104,7 @@ def native_commands(base: tuple, remove: list, upgrade: bool, install: list) -> 
 def commands(request: str, base: tuple | None = None) -> list:
     """The argv lists for a request, or ValueError. Nothing runs unless the whole request is valid."""
     data = json.loads(request)
-    if not isinstance(data, dict) or set(data) - {*LISTS, "upgrade"}:
+    if not isinstance(data, dict) or set(data) - {*LISTS, "upgrade", "hold"}:
         raise ValueError("unknown request")
     upgrade = data.get("upgrade", False)
     if not isinstance(upgrade, bool):
@@ -117,8 +120,15 @@ def commands(request: str, base: tuple | None = None) -> list:
                 raise ValueError(f"not a package name: {name!r}")
         names[key] = value
     out = []
+    hold = data.get("hold", [])
+    if not isinstance(hold, list) or len(hold) > MAX_NAMES or not all(isinstance(n, str) and NAME.fullmatch(n)
+                                                                     for n in hold):
+        raise ValueError("hold must be a list of package names")
+    if hold and not upgrade:
+        raise ValueError("hold only goes with upgrade")
     if names["remove"] or names["install"] or upgrade:
-        out = native_commands(base or system(), names["remove"], upgrade, names["install"])
+        base = base or system()
+        out = native_commands(base, names["remove"], upgrade, names["install"], hold)
     # snap has no "--": the name pattern already forbids anything starting with "-".
     if names["snap_remove"]:
         out.append([SNAP, "remove", *names["snap_remove"]])

@@ -6,19 +6,24 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import backends, config, configfile, detect, menu, migrate, resolver, scan, sources_setup, update
+from . import backends, config, configfile, control, detect, menu, migrate, resolver, scan, sources_setup, update
+from .engine import updates
 from .names import foreign_manager
 from .queue import Action, Queue
 from .transaction import execute
 from .render import emit_json, warn
 from .sunshine_anim import spin
 
-NAMES = ("options", "scan", "update", "upgrade", "enable", "disable", "queue", "migrate")
+NAMES = ("options", "scan", "update", "upgrade", "enable", "disable", "queue", "migrate", *control.NAMES)
 
 HELP = """maintenance commands:
   uni options                      settings and tasks in a full-screen menu
   uni scan [--write]               detect package managers (--write ranks them; winget first on Windows)
-  uni update [SOURCE...] [-y] [--dry-run]
+  uni update [SOURCE...] [-y] [--dry-run] [--once SOURCE:NAME]
+  uni updates [--source S] [--cached] [--json | --events]
+  uni rules list | hold|skip|pause|level NAME [VALUE] [--from S] [--note TEXT] | remove NAME
+  uni versions NAME [--from S]      uni downgrade NAME VERSION [--from S] [--hold]
+  uni reinstall NAME [--from S] [-y] [--dry-run]
   uni enable SOURCE [-y] [--dry-run]    set up and switch on flatpak, snap, ...
   uni disable SOURCE
   uni queue add install|remove NAME... [--from SOURCE]
@@ -43,6 +48,9 @@ def _parser(prog: str) -> argparse.ArgumentParser:
         s.add_argument("sources", nargs="*")
         run_flags(s)
         s.add_argument("--allow-foreign-manager", dest="allow_foreign", action="store_true")
+        s.add_argument("--once", action="append", metavar="SOURCE:NAME",
+                       help="update this package now despite its rules")
+    control.add_parsers(sub, run_flags)
     s = sub.add_parser("enable")
     s.add_argument("source")
     run_flags(s)
@@ -190,16 +198,23 @@ def main(argv: list[str], cfg: dict, ctx: resolver.Context, config_path: Path | 
             if not found:
                 warn("nothing to update: no matching package manager was found")
                 return 1
+            once = frozenset()
+            if args.once:
+                once = frozenset((control.unirules.source_id(s), n) for s, _, n in
+                                 (item.partition(":") for item in args.once))
             if args.dry_run:
+                found, notes, guarded = updates.guard(found, ctx.backends, args.yes, once)
+                for note in notes:
+                    print(note)
                 for source, steps in found:
                     print(f"== {source} ==")
                     execute(steps, menu.update_cfg(source, cfg), dry_run=True, label=f"update {source}")
-                return 0
+                return 0 if guarded else 1
             from .cli import confirm_foreign
 
             if not confirm_foreign([s for s, _ in found if foreign_manager(s, ctx.native)], args.allow_foreign):
                 return 4
-            return menu.run_update(found, cfg)
+            return menu.run_update(found, cfg, args.yes, once)
         if command == "disable":
             if args.source not in cfg["sources"]:
                 warn(f"unknown source '{args.source}'")
@@ -227,6 +242,8 @@ def main(argv: list[str], cfg: dict, ctx: resolver.Context, config_path: Path | 
                 rc = 0
             print(f"{args.source} is on" if rc == 0 else f"{args.source} was not enabled")
             return rc
+        if command in control.NAMES:
+            return control.main(args, cfg, ctx)
         if command == "queue":
             return _queue(args, cfg, ctx)
         return _migrate(args, cfg, windows=sys.platform == "win32")

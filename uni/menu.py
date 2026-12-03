@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import backends, config, configfile, detect, migrate, scan, sources_setup, update
 from .names import foreign_manager
+from .engine import updates
 from .queue import Queue, compose
 from .render import record
 from .term import Dialog, Item, Screen, handle
@@ -278,7 +279,10 @@ def update_cfg(source: str, cfg: dict) -> dict:
     return {**cfg, "safety": {**cfg["safety"], "snapper": False}}
 
 
-def run_update(found, cfg: dict) -> int:
+def run_update(found, cfg: dict, yes: bool = False, once: frozenset = frozenset()) -> int:
+    found, notes, guarded = updates.guard(found, backends.make_backends(cfg), yes, once)
+    for note in notes:
+        print(note)
     results = []
     for source, steps in found:
         print(f"\n== {source} ==")
@@ -288,7 +292,7 @@ def run_update(found, cfg: dict) -> int:
     print("\nUpdate summary")
     for source, rc in results:
         print(f"  {source:<8} {'ok' if rc == 0 else f'failed (exit {rc})'}")
-    return 0 if all(rc == 0 for _, rc in results) else 1
+    return 0 if guarded and all(rc == 0 for _, rc in results) else 1
 
 
 def run_queue(queue: Queue, cfg: dict, yes: bool = False, dry_run: bool = False) -> int:
