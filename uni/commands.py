@@ -235,6 +235,11 @@ def main(argv: list[str], cfg: dict, ctx: resolver.Context, config_path: Path | 
             if args.once:
                 once = frozenset((control.unirules.source_id(s), n) for s, _, n in
                                  (item.partition(":") for item in args.once))
+            with spin("Looking for updates", animate=not ctx.verbose):
+                reach = updates.with_helper(ctx.backends, ctx.native)
+                summary = updates.pending(reach, [s for s, _ in found], once)
+            for line in summary.render():
+                print(line)
             if args.dry_run:
                 found, notes, guarded = updates.guard(found, ctx.backends, args.yes, once)
                 for note in notes:

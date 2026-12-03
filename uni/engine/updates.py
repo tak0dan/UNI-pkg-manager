@@ -270,6 +270,40 @@ def cached() -> tuple[list[Report], float]:
         return [], 0.0
 
 
+def pending(available: dict, sources: list[str], once: frozenset = frozenset()) -> preview.Summary:
+    """The transaction summary of "update": what each source would upgrade, rules applied. apt can
+    also name what comes in and goes out with it; for the rest only the pending packages are known."""
+    summary = preview.Summary()
+    try:
+        rules = unirules.load()
+    except unirules.RulesError as exc:
+        summary.notes.append(str(exc))
+        return summary
+    hidden_total = 0
+    for sid in sources:
+        backend = available.get(sid)
+        if backend is None:
+            continue
+        report = check_source(backend)
+        if not report.ok:
+            summary.incomplete.append(sid)
+            summary.notes.append(f"could not list the updates of {sid}: {report.error}")
+            continue
+        offered, hidden = unirules.apply(report.items, rules, date.today(), once)
+        hidden_total += len(hidden)
+        # apt's own simulation is exact, but knows nothing of the rules
+        asked = preview.FULL[sid]("upgrade", [], frozenset()) if sid in ("apt", "pkg") and not hidden else None
+        if asked is not None:
+            summary.changes += asked[0]
+            continue
+        summary.changes += [preview.Change("upgrade", sid, i.name, i.old, i.new) for i in offered]
+        if offered:
+            summary.incomplete.append(sid)
+    if hidden_total:
+        summary.notes.append(f"{hidden_total} update(s) hidden by rules (uni updates)")
+    return summary
+
+
 # ------------------------------------------------------------------------------- update without what is hidden
 ROLLING = ("pacman", "xbps")
 

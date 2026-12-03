@@ -219,3 +219,15 @@ class VersionTests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(control.main(args, self.ctx.cfg, self.ctx), 4)
         run.assert_not_called()
+
+
+class PendingSummaryTests(Home):
+    def test_update_summary_lists_upgrades_and_failures(self):
+        ctx = world("pacman", ["pacman", "flatpak"])
+        rules.add(rules.Rule("pacman", "b", "hold"))
+        patch, _ = answers([(["pacman", "-Qu"], (0, "a 1 -> 2\nb 1 -> 2\n"))])
+        with patch, mock.patch("shutil.which", return_value=None):
+            s = updates.pending(ctx.backends, ["pacman", "flatpak"])
+        self.assertEqual([(c.action, c.name) for c in s.changes], [("upgrade", "a")])
+        self.assertEqual((s.incomplete, s.download), (["pacman", "flatpak"], None))
+        self.assertTrue(any("1 update(s) hidden" in n for n in s.notes))
