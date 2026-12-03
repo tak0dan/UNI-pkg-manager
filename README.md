@@ -1,5 +1,7 @@
 # uni
 
+<img src="assets/uni-logo.png" width="96" align="right" alt="UNI logo: a U holding one package">
+
 A unified wrapper around native package managers and extra sources.
 
 ```
@@ -32,7 +34,10 @@ Everything an app store does lives here, in `uni.engine`, with no window needed:
 | Command line | `uni`, `sunstore`, `uni cli ...`, `uni-cli ...` |
 
 UNI is the engine: a library and a command line. [Sunshine Store](https://github.com/tak0dan/sunshine-store)
-is the front end on top of it, as a window and in the terminal.
+is the front end on top of it, as a window and in the terminal. Its release page also carries `.deb` and `.rpm`
+packages of UNI and the store, and its README has a one-line installer for both.
+
+The logo is drawn by `tools/logo.py`: every size and colour in it is computed, none picked by eye.
 
 ```
 uni                                    # what can be typed

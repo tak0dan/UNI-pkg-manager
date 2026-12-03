@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="UNI">
+  <title>UNI</title>
+  <rect width="128" height="128" rx="32" fill="#ff9d2f"/>
+  <path d="M24 24H48V64A16 16 0 0 0 80 64V24H104V64A40 40 0 0 1 24 64Z" fill="#160d07"/>
+  <rect x="56" y="56" width="16" height="16" rx="4" fill="#160d07"/>
+</svg>
