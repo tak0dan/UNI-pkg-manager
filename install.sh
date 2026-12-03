@@ -136,7 +136,7 @@ print(max(good, key=lambda n: [int(x) for x in n.lstrip("v").split(".")]))') ||
     extras=${UNI_EXTRA_PACKAGES:-} check=${UNI_ENGINE_CHECK:-}
     store=$data/sunshine-store/app
     if [ -f "$store/app.py" ]; then
-        case " $extras " in *" PyQt6 "*) ;; *) extras="$extras PyQt6" ;; esac
+        [ "$base" = pkg ] || case " $extras " in *" PyQt6 "*) ;; *) extras="$extras PyQt6" ;; esac     # no PyQt6 on Termux
         if [ -z "$check" ] && [ -f "$store/enginever.py" ]; then check=$store/enginever.py; fi
         if [ -f "$store/tui.py" ]; then extras="$extras textual rich"; fi      # its terminal front end
     fi
