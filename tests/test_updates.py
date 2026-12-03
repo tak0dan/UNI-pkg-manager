@@ -231,3 +231,11 @@ class PendingSummaryTests(Home):
         self.assertEqual([(c.action, c.name) for c in s.changes], [("upgrade", "a")])
         self.assertEqual((s.incomplete, s.download), (["pacman", "flatpak"], None))
         self.assertTrue(any("1 update(s) hidden" in n for n in s.notes))
+
+    def test_apt_upgrade_summary_totals_the_download(self):
+        ctx = world("apt", ["apt"])
+        patch, _ = answers([(["apt", "list"], (0, "a/s 2 amd64 [upgradable from: 1]\n")),
+                            (["apt-get", "-s"], (0, "Inst a [1] (2 x)\n")),
+                            (["apt-get", "-qq"], (0, "'u' a_2_amd64.deb 5 SHA256:x\n"))])
+        with patch:
+            self.assertEqual(updates.pending(ctx.backends, ["apt"]).download, 5)

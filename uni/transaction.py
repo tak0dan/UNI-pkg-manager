@@ -105,6 +105,7 @@ def execute(steps: list[Step], cfg: dict, dry_run: bool, label: str, echo=print,
             info["snapshot"] = pre_num
 
     rc = 0
+    sys.stdout.flush()  # what was printed so far stays above the native output, also through a pipe
     for step in steps:
         for attempt in _attempts(step):
             try:

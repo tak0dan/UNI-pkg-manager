@@ -279,7 +279,7 @@ def pending(available: dict, sources: list[str], once: frozenset = frozenset()) 
     except unirules.RulesError as exc:
         summary.notes.append(str(exc))
         return summary
-    hidden_total = 0
+    hidden_total, total = 0, 0
     for sid in sources:
         backend = available.get(sid)
         if backend is None:
@@ -295,10 +295,12 @@ def pending(available: dict, sources: list[str], once: frozenset = frozenset()) 
         asked = preview.FULL[sid]("upgrade", [], frozenset()) if sid in ("apt", "pkg") and not hidden else None
         if asked is not None:
             summary.changes += asked[0]
+            total = None if total is None or asked[1] is None else total + asked[1]
             continue
         summary.changes += [preview.Change("upgrade", sid, i.name, i.old, i.new) for i in offered]
         if offered:
             summary.incomplete.append(sid)
+    summary.download = None if summary.incomplete else total
     if hidden_total:
         summary.notes.append(f"{hidden_total} update(s) hidden by rules (uni updates)")
     return summary
@@ -350,6 +352,8 @@ def restrict(backend, steps: list[Step], offered: list[Item], excluded: list[str
     # The rest cannot exclude, so exactly the offered packages are named. Naming none would mean all.
     interactive = not yes
     if sid == "apt":
+        # shortcut: apt may still upgrade a ruled package when a listed one requires the newer one; use a
+        # temporary apt preferences file through a typed helper field if that ever bites.
         refresh = [s for s in steps if "update" in s.argv]
         pinned = [f"{i.name}={i.new}" for i in offered if unirules.VERSION.fullmatch(i.new)]
         return refresh + [Step(["apt", "install", "--only-upgrade", *y, "--", *pinned], True,
