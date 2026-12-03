@@ -875,6 +875,56 @@ class BrewBackend(Backend):
         return self._steps("uninstall", cands)
 
 
+class LanguageBackend(Backend):
+    """npm, pnpm, and pip packages installed into user-owned locations."""
+    needs_root = False
+    platforms = ("linux", "darwin", "win32")
+
+    def __init__(self, options=None, source_id=None):
+        super().__init__(options)
+        self.id = source_id or type(self).id
+        self.binary = type(self).binary
+
+    def query(self, name):
+        return [c for c in self.search(name) if c.ref.casefold() == name.casefold()]
+
+    def search(self, term):
+        from . import langpkg
+        return langpkg.search(self.id, term)
+
+    def installed(self, ref):
+        from . import langpkg
+        return ref in langpkg.installed(self.id)
+
+    def install(self, cands, yes):
+        from . import langpkg
+        return [Step(langpkg.command(self.id, "install", c.arg), label=f"Install {c.arg} in {self.id}") for c in cands]
+
+    def remove(self, cands, yes, flags=frozenset()):
+        from . import langpkg
+        return [Step(langpkg.command(self.id, "remove", c.arg), label=f"Remove {c.arg} from {self.id}") for c in cands]
+
+
+class NpmBackend(LanguageBackend):
+    id = "npm"
+    binary = "npm"
+
+
+class PnpmBackend(LanguageBackend):
+    id = "pnpm"
+    binary = "pnpm"
+
+
+class PipBackend(LanguageBackend):
+    id = "pip"
+    binary = "pip"
+
+    def available(self):
+        import importlib.util
+        return detect.os_platform() in self.platforms and (shutil.which("pip") is not None or
+                                                            importlib.util.find_spec("pip") is not None)
+
+
 class AppImageBackend(Backend):
     """AppImages: catalogue from AppImageHub, files in ~/Applications (see appimage.py)."""
 
@@ -919,7 +969,7 @@ REGISTRY: dict[str, type[Backend]] = {
     cls.id: cls
     for cls in (PacmanBackend, AptBackend, DnfBackend, ZypperBackend, XbpsBackend, PkgBackend, FlatpakBackend, SnapBackend,
                 NixBackend, AppImageBackend, AurBackend, ParuBackend, YayBackend, WingetBackend, MsStoreBackend, ChocoBackend, ScoopBackend,
-                BrewBackend)
+                BrewBackend, NpmBackend, PnpmBackend, PipBackend)
 }
 
 

@@ -204,7 +204,8 @@ def set_service(on: bool) -> bool:
     return bool(r and r.returncode == 0)
 
 
-SOURCE_LABEL = {"winget": "winget", "msstore": "Microsoft Store", "aur": "AUR", **native.LABELS, "flatpak": "Flathub", "appimage": "AppImage", "snap": "Snap"}
+SOURCE_LABEL = {"winget": "winget", "msstore": "Microsoft Store", "aur": "AUR", **native.LABELS, "brew": "Homebrew",
+                "npm": "npm", "pnpm": "pnpm", "pip": "PyPI / pip", "flatpak": "Flathub", "appimage": "AppImage", "snap": "Snap"}
 
 
 def _age(hours) -> str:
@@ -328,6 +329,42 @@ def installed_snap() -> set:
     return v
 
 
+def language_source_available(source: str) -> bool:
+    if source in ("npm", "pnpm"):
+        return shutil.which(source) is not None
+    if source == "pip":
+        import importlib.util
+        return shutil.which("pip") is not None or importlib.util.find_spec("pip") is not None
+    return False
+
+
+def language_installed_pkgs() -> list:
+    """List packages managed in the user's npm/pnpm prefixes and isolated pip environments."""
+    from .. import langpkg
+    out = []
+    for source in ("npm", "pnpm", "pip"):
+        if language_source_available(source):
+            for name in sorted(langpkg.installed(source), key=str.casefold):
+                out.append(Pkg(name=name, source=source, title=name, installed=True,
+                               desc=("Installed in its own virtual environment" if source == "pip" else
+                                     f"Installed in the Sunshine Store {source} prefix")))
+    return out
+
+
+def brew_installed_pkgs() -> list:
+    if not shutil.which("brew"):
+        return []
+    out = []
+    for kind in ("formula", "cask"):
+        _rc, text = actions.unib.run(["brew", "list", f"--{kind}", "--versions"])
+        for line in text.splitlines():
+            fields = line.split()
+            if fields:
+                out.append(Pkg(name=fields[0], source="brew", title=fields[0], version=" ".join(fields[1:]),
+                               installed=True, repo=f"Homebrew {kind}"))
+    return out
+
+
 def windows_pkgs(fresh: bool = False) -> list:
     """Installed Windows apps/games (Wine, Proton, Steam launchers) as Pkg objects, cached briefly."""
     t, v = _cache.get("win", (0, []))
@@ -420,6 +457,37 @@ def snap_search(query: str) -> list:
         out.append(Pkg(name=x.get("name", ""), source="snap", title=s.get("title", ""), version=x.get("version", "") or "",
                        desc=s.get("summary", ""), installed=x.get("name", "") in have, icon=icon,
                        maintainer=(s.get("publisher") or {}).get("display-name", "")))
+    return out
+
+
+def language_search(query: str, source: str) -> list:
+    """Live npm/pnpm/PyPI candidates as (identity, Pkg); PyPI lookup is exact-name only."""
+    if not language_source_available(source):
+        return []
+    from .. import langpkg
+    installed = langpkg.installed(source)
+    out = []
+    for candidate in langpkg.search(source, query):
+        name = candidate.ref
+        out.append((index.normalize(name), Pkg(name=name, source=source, title=name,
+                                               version=candidate.version, desc=candidate.description,
+                                               url=candidate.url, installed=name in installed)))
+    return out
+
+
+def brew_search(query: str) -> list:
+    """Live formula/cask results from UNI's native Homebrew backend."""
+    if not shutil.which("brew"):
+        return []
+    manager = actions.unib.BrewBackend()
+    out = []
+    for candidate in manager.search(query)[:30]:
+        label = candidate.ref
+        kind = "cask" if candidate.remote == "cask" else "formula"
+        out.append((f"brew:{kind}:{label}", Pkg(name=label, source="brew", title=label,
+                                                version=candidate.version, desc=candidate.description,
+                                                url=candidate.url, installed=manager.installed(label),
+                                                repo=f"Homebrew {kind}")))
     return out
 
 
@@ -626,6 +694,10 @@ def run_command_for(p: Pkg) -> str:
 
 
 def command_for(p: Pkg, remove: bool = False) -> str:
+    if p.source in ("npm", "pnpm", "pip"):
+        return f"uni install {p.name} --from {p.source}" if not remove else f"uni remove {p.name} --from {p.source}"
+    if p.source == "brew":
+        return f"brew {'uninstall' if remove else 'install'} {'--cask ' if p.repo == 'Homebrew cask' else ''}{p.name}"
     if p.source in ("winget", "msstore"):
         return f"winget {'uninstall' if remove else 'install'} --id {p.name} --exact --source {p.source}"
     if p.source == "wine":
@@ -659,6 +731,18 @@ def list_updates() -> dict:
                 _run(["winget", "upgrade", "--source", source, "--accept-source-agreements"], 180))
             found[source] = [f"{r.get('Name', r['Id'])}  {r.get('Version', '')} -> {r.get('Available', '')}"
                              for r in rows if r.get("Available")]
+        from .. import langpkg
+        for source in ("npm", "pnpm", "pip"):
+            if source in system.available_sources():
+                found[source] = langpkg.outdated(source)
+        return found
+    if sys.platform == "darwin":
+        found = {"brew": [line.strip() for line in _run(["brew", "outdated"], 90).splitlines() if line.strip()]
+                 if shutil.which("brew") else []}
+        from .. import langpkg
+        for source in ("npm", "pnpm", "pip"):
+            if source in system.available_sources():
+                found[source] = langpkg.outdated(source)
         return found
     kind = system.native()
     out = {kind or "pacman": [], "aur": [], "flatpak": []}
@@ -674,6 +758,10 @@ def list_updates() -> dict:
         out["aur"] = [l for l in _run([helper, "-Qua"], 90).splitlines() if l.strip()]
     if shutil.which("flatpak"):
         out["flatpak"] = [l.replace("\t", "  ") for l in _run(["flatpak", "remote-ls", "--updates", "--columns=application,version"], 90).splitlines() if l.strip()]
+    from .. import langpkg
+    for source in ("npm", "pnpm", "pip"):
+        if source in system.available_sources():
+            out[source] = langpkg.outdated(source)
     return out
 
 
@@ -740,6 +828,8 @@ def list_installed(apps_only: bool = True) -> list:
                            desc="Updates are handled by winget" if managed else "Not tracked by a package manager"))
         for fid in sorted(installed_flatpak(True)):
             out.append(Pkg(name=fid.rsplit(".", 1)[-1], source="flatpak", app_id=fid, repo="flathub", installed=True))
+        out.extend(brew_installed_pkgs())
+        out.extend(language_installed_pkgs())
         return sorted(out, key=lambda p: p.label.lower())
     kind = system.native()
     if kind == "pacman":
@@ -775,4 +865,6 @@ def list_installed(apps_only: bool = True) -> list:
     for repo, e in appimage.load().items():
         pkgs.append(Pkg(name=e.get("name", repo), title=e.get("name", repo), source="appimage", app_id=repo, repo="appimage.github.io",
                         version=e.get("version", ""), installed=True, icon=e.get("icon", "")))
+    pkgs.extend(brew_installed_pkgs())
+    pkgs.extend(language_installed_pkgs())
     return pkgs

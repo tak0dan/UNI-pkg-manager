@@ -40,12 +40,12 @@ WINDOWS_ORDER = ("winget", "choco", "scoop")
 
 # The order of all sources, for listing and for running several of them (updates, the queue, scans).
 ORDER = (*MANAGERS, "winget", "msstore", "choco", "scoop", "aur", "paru", "yay", "flatpak", "snap", "nix",
-         "brew", "appimage")
+         "brew", "appimage", "npm", "pnpm", "pip")
 # `uni`'s default priorities (lower is preferred), the base of the user's config.toml.
 PRIORITY = {"native": 1, "msstore": 2, "flatpak": 3, "snap": 4, "aur": 5, "nix": 6, "choco": 7, "scoop": 7,
-            "appimage": 8, "brew": 9}
+            "appimage": 8, "brew": 9, "npm": 10, "pnpm": 11, "pip": 12}
 # The store's default order of the sources behind the native manager.
-STORE_ORDER = ("aur", "flatpak", "appimage", "snap", "wine")
+STORE_ORDER = ("aur", "flatpak", "appimage", "snap", "wine", "brew", "npm", "pnpm", "pip")
 
 
 # ------------------------------------------------------------------------------------------ platform

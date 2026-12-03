@@ -27,7 +27,8 @@ USAGE = """usage:
   uni cli ...           the same commands (also: uni-cli ...)
   (`sunstore` is the same program; pacman, apt, dnf, zypper, flatpak, winget, choco, scoop and brew
   syntax also work. The syntax and the spelling of a name only say which program you mean: the
-  source comes from your priority list, unless you name one with --from SOURCE.)"""
+  source comes from your priority list, unless you name one with --from SOURCE. npm, pnpm and pip
+  are also available as sources with --from or --<source>.)"""
 
 EXIT_OK, EXIT_ERROR, EXIT_AMBIGUOUS, EXIT_NOT_FOUND, EXIT_REFUSED = 0, 1, 2, 3, 4
 

@@ -20,7 +20,7 @@ Everything an app store does lives here, in `uni.engine`, with no window needed:
 
 | | |
 |---|---|
-| Catalogue and search | an instant local index: the distribution's repositories (pacman, apt, dnf, zypper, xbps or Termux's pkg), AUR, Flathub, AppImage; on Windows, winget's index (Microsoft Store searched live) |
+| Catalogue and search | an instant local index for system repositories; live npm/pnpm Registry search and exact-name PyPI metadata lookup; AUR, Flathub, AppImage; on Windows, winget's index (Microsoft Store searched live) |
 | Categories | 12 categories, 69 subcategories, from the freedesktop.org menu specification |
 | Add-ons | themes, icons, cursors, wallpapers, widgets and more from the KDE Store, unpacked safely |
 | Widgets | list, turn on and off: KDE Plasma, Xfce panel plugins, GNOME extensions, Windows widget programs, Conky and Windfall |
@@ -80,6 +80,12 @@ Which sources you get depends on the system's base and on the managers it really
 installed, AppImage and Wine. The system's own manager always comes first; another distribution's manager that happens to
 be installed comes last and never runs without a confirmation of its own (`uni update` leaves it alone).
 A `pacman` command on a Debian system (the game) is not mistaken for a package manager.
+
+When installed, `npm`, `pnpm`, and `pip` are additional sources on Windows, Linux, and macOS. npm and pnpm use
+dedicated per-user prefixes under the UNI data directory; pip creates one virtual environment per package there,
+so it never writes to the system Python or bypasses PEP 668. npm and pnpm search the npm Registry. PyPI does not
+provide a supported general search API, so pip lookup is exact project-name metadata only. On macOS, Homebrew
+formulae and casks use UNI's existing Brew backend; the language package sources still invoke their native CLIs.
 
 Check it works:
 

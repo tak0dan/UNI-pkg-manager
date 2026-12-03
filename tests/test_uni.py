@@ -114,6 +114,13 @@ class FrontendTests(unittest.TestCase):
         p = frontends.parse("uni", ["install", "discord", "--from", "snap", "--dry-run"], PARSE_CTX)
         self.assertEqual((p.op, p.terms, p.source, p.dry_run), ("install", ["discord"], "snap", True))
 
+    def test_language_sources_accept_source_selectors(self):
+        ctx = frontends.ParseCtx(frozenset({"npm", "pnpm", "pip"}), remotes=lambda: set())
+        for source in ("npm", "pnpm", "pip"):
+            parsed = frontends.parse("uni", ["install", "demo", "--from", source], ctx)
+            self.assertEqual((parsed.op, parsed.terms, parsed.source), ("install", ["demo"], source))
+        self.assertIn("pip", config.DEFAULTS["sources"])
+
 
 class ResolverTests(unittest.TestCase):
     def test_priority_picks_native_over_flatpak(self):

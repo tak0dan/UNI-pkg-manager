@@ -9,6 +9,7 @@ result is also written down (see `rescan_after_update`).
 from __future__ import annotations
 
 import json
+import importlib.util
 import os
 import shutil
 import sys
@@ -18,6 +19,12 @@ from .. import __version__, detect
 NATIVE_SOURCES = detect.NATIVE_SOURCES
 WINDOWS_SOURCES = ("winget", "msstore", "flatpak")
 AUR_HELPERS = ("paru", "yay")
+LANGUAGE_SOURCES = ("npm", "pnpm", "pip")
+
+
+def _present(tool: str, which) -> bool:
+    # pip is also commonly installed as `python -m pip` without a pip executable on PATH.
+    return bool(which(tool)) or (tool == "pip" and which is shutil.which and importlib.util.find_spec("pip") is not None)
 
 
 def is_android() -> bool:
@@ -58,7 +65,7 @@ def linux_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
     base = native(release, which)
     if detect.is_termux(release):
         return (base,) if base else ()
-    found = {"appimage", "wine"} | {name for name in ("flatpak", "snap") if which(name)}
+    found = {"appimage", "wine"} | {name for name in ("flatpak", "snap", "brew", *LANGUAGE_SOURCES) if _present(name, which)}
     if base == "pacman":
         found.add("aur")                               # the AUR can be searched without a helper
     first = ("aur",) if base == "pacman" else ()
@@ -67,7 +74,12 @@ def linux_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
 
 
 def available_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
-    return WINDOWS_SOURCES[:] if sys.platform == "win32" else linux_sources(os_release, which)
+    if sys.platform == "win32":
+        return (*WINDOWS_SOURCES, *(s for s in LANGUAGE_SOURCES if _present(s, which)))
+    if sys.platform == "darwin":
+        # Homebrew is the host setup backend, while language managers use their native CLIs.
+        return tuple(s for s in ("brew", *LANGUAGE_SOURCES) if _present(s, which))
+    return linux_sources(os_release, which)
 
 
 def record_path() -> str:

@@ -71,6 +71,8 @@ def addon_change(addon, file_number: int = 0, remove: bool = False) -> Change:
 
 def change_for(pkg, remove: bool = False) -> Change:
     ref = pkg.app_id if pkg.source in ("flatpak", "appimage", "wine") else pkg.name
+    if pkg.source == "brew" and pkg.repo == "Homebrew cask":
+        ref = "cask:" + ref
     return Change(pkg.source, ref, pkg.label, remove, pkg.icon)
 
 
@@ -190,8 +192,28 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
             argv = [*step.argv[:at], "--noninteractive", *step.argv[at:]]
             steps.append(Step(_title(done) + " (Flatpak)", argv, done))
 
+    for source in ("brew",):
+        group = [c for c in changes if c.source == source]
+        if group:
+            backend = unib.BrewBackend()
+            for removing in (True, False):
+                subset = [c for c in group if c.remove == removing]
+                if subset:
+                    candidates = [unib.Candidate(source, c.ref, remote="cask" if c.ref.startswith("cask:") else None)
+                                  for c in subset]
+                    candidates = [unib.Candidate(x.source, x.ref.removeprefix("cask:"), remote=x.remote) for x in candidates]
+                    made = backend.remove(candidates, True) if removing else backend.install(candidates, True)
+                    for step in made:
+                        is_cask = "--cask" in step.argv
+                        done = [c for c in subset if c.ref.startswith("cask:") == is_cask]
+                        steps.append(Step(_title(done) + " (Homebrew)", step.argv, done))
+
     for c in changes:
-        if c.source == "appimage":
+        if c.source in ("npm", "pnpm", "pip"):
+            from .. import langpkg
+            argv = langpkg.command(c.source, "remove" if c.remove else "install", c.ref)
+            steps.append(Step(_title([c]) + f" ({c.source}, user-level)", argv, [c]))
+        elif c.source == "appimage":
             argv = [*module("appimage"), "remove" if c.remove else "install", c.ref]
             if not c.remove:
                 argv += [c.label, c.icon]
@@ -212,7 +234,11 @@ def update_plan(remember: bool = True, helper: str | None = None) -> list:
         if unib.FlatpakBackend().available():
             backends["flatpak"] = unib.FlatpakBackend()
         found = uniu.sections(backends, yes=True)
-        return [Step(f"Updating with {source}", s.argv, [], s.ok_codes) for source, steps_ in found for s in steps_]
+        steps = [Step(f"Updating with {source}", s.argv, [], s.ok_codes) for source, steps_ in found for s in steps_]
+        return steps + _language_updates()
+    if sys.platform == "darwin":
+        steps = [Step("Updating with Homebrew", ["brew", "upgrade"])] if shutil.which("brew") else []
+        return steps + _language_updates()
     if detect.is_termux():
         found = uniu.sections({"pkg": unib.PkgBackend()}, yes=True, native="pkg")
         return [Step("Updating system packages", s.argv) for _, steps_ in found for s in steps_]
@@ -222,4 +248,23 @@ def update_plan(remember: bool = True, helper: str | None = None) -> list:
         steps.append(Step("Updating AUR packages", [helper, "-Sua", "--noconfirm", "--sudo", "pkexec"]))
     if shutil.which("flatpak"):
         steps.append(Step("Updating Flatpak apps", ["flatpak", "update", "-y", "--noninteractive"]))
+    return steps + _language_updates()
+
+
+def _language_updates() -> list[Step]:
+    steps = []
+    if shutil.which("npm"):
+        from ..langpkg import _data_dir
+        steps.append(Step("Updating npm user packages", ["npm", "update", "--global", "--prefix", str(_data_dir() / "npm")]))
+    if shutil.which("pnpm"):
+        from ..langpkg import _data_dir
+        root = str(_data_dir() / "pnpm")
+        steps.append(Step("Updating pnpm user packages", ["pnpm", "update", "--global", "--global-dir", root + "/global",
+                                                           "--global-bin-dir", root + "/bin"]))
+    if shutil.which("pip"):
+        steps.append(Step("Updating isolated pip environments", [*module("langpkg"), "update"]))
+    else:
+        import importlib.util
+        if importlib.util.find_spec("pip") is not None:
+            steps.append(Step("Updating isolated pip environments", [*module("langpkg"), "update"]))
     return steps

@@ -38,6 +38,18 @@ class Detection(unittest.TestCase):
         self.assertEqual(system.linux_sources(ARCH, has("pacman", "pacman-conf")), ("aur", "pacman", "appimage", "wine"))
         self.assertEqual(system.linux_sources(FEDORA, has("dnf", "rpm", "snap")), ("dnf", "appimage", "snap", "wine"))
 
+    def test_language_managers_are_offered_only_when_present(self):
+        self.assertEqual(system.linux_sources(DEBIAN, has("npm", "pip")),
+                         ("appimage", "wine", "npm", "pip"))
+
+    def test_windows_and_macos_offer_native_language_tools(self):
+        with mock.patch.object(system.sys, "platform", "win32"):
+            self.assertEqual(system.available_sources(None, has("winget", "npm", "pnpm", "pip")),
+                             ("winget", "msstore", "flatpak", "npm", "pnpm", "pip"))
+        with mock.patch.object(system.sys, "platform", "darwin"):
+            self.assertEqual(system.available_sources(None, has("brew", "npm", "pip")),
+                             ("brew", "npm", "pip"))
+
     def test_detected_again_only_after_an_update(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "system.json")
