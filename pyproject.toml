@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "uni-pkg"
-version = "0.7.0"
+version = "0.7.1"
 license = "GPL-3.0-or-later"
 description = "Unified wrapper for native package managers, with a name resolver and source hierarchy."
 requires-python = ">=3.11"
