@@ -17,6 +17,7 @@ What is downloaded was uploaded by strangers, so:
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -345,7 +346,13 @@ def place(download: str, filename: str, kind: Kind, title: str, owned: set) -> l
         else:
             if not kind.files or not filename.lower().endswith(kind.files):
                 raise AddonError(f"'{filename}' is not something the store can install as {kind.label}.")
-            moves = [(download, os.path.join(target, safe_name(filename)))]
+            if kind.id == "wallpapers":      # its own folder, as for archives: two add-ons may ship the same file name
+                bundle = os.path.join(staging, ".bundle")
+                os.makedirs(bundle)
+                shutil.move(download, os.path.join(bundle, safe_name(filename)))
+                moves = [(bundle, os.path.join(target, safe_name(title)))]
+            else:
+                moves = [(download, os.path.join(target, safe_name(filename)))]
 
         # Check every destination before moving anything.
         seen = set()
@@ -366,9 +373,17 @@ def place(download: str, filename: str, kind: Kind, title: str, owned: set) -> l
         return placed
 
 
+def download_url(url: str) -> str:
+    """The KDE Store puts the file name into its links as it is, spaces and all, and urllib refuses those."""
+    parts = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit(parts._replace(path=urllib.parse.quote(parts.path, safe="/%:@!$&'()*+,;=~-._"),
+                                                  query=urllib.parse.quote(parts.query, safe="=&%/:+,;@!$'()*~-._")))
+
+
 def _download(url: str, path: str, md5: str) -> None:
     if not url.startswith("https://"):
         raise AddonError("Refusing a download that is not https.")
+    url = download_url(url)
     digest = hashlib.md5()          # the store publishes MD5: this detects damage, not tampering
     req = urllib.request.Request(url, headers={"User-Agent": "sunshine-store"})
     try:
@@ -388,7 +403,7 @@ def _download(url: str, path: str, md5: str) -> None:
                     shown = done * 100 // total
                     print(f"\r downloading [{shown:3d}%]", end="", flush=True)
         print(flush=True)
-    except OSError as exc:
+    except (OSError, ValueError, http.client.HTTPException) as exc:
         raise AddonError(f"Download failed: {exc}") from exc
     if md5 and digest.hexdigest() != md5.lower():
         raise AddonError("The download does not match the published checksum. Try again.")
@@ -463,6 +478,9 @@ def set_windows_wallpaper(path: str) -> bool:
 
 
 def main(argv: list) -> int:
+    for stream in (sys.stdout, sys.stderr):      # a piped Windows console is not UTF-8: names in any script must not crash
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     try:
         if len(argv) == 4 and argv[0] == "install" and argv[3].isdigit():
             install(argv[1], argv[2], int(argv[3]))
