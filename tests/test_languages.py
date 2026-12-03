@@ -19,6 +19,13 @@ HOSTILE = ("-g", "--prefix=/", "a b", "a;rm -rf /", "$(id)", "../x", "./x", "/et
            "https://x/y", "x.tgz", "x.tar.gz", "x.whl", "", "a\nb", "@scope", "a/b/c", "npm:other", "x" * 300)
 
 
+class OldFrontEnd(unittest.TestCase):
+    def test_a_front_end_that_did_not_ask_never_sees_language_sources(self):
+        with mock.patch.dict("os.environ", {"UNI_FRONT_END_LANGUAGES": ""}):
+            found = system.linux_sources({"ID": "debian"}, lambda tool: True)
+        self.assertFalse(set(found) & set(detect.LANGUAGE_SOURCES))
+
+
 class Machine(unittest.TestCase):
     """A made-up machine: `answers` maps a command prefix to (exit code, output)."""
 

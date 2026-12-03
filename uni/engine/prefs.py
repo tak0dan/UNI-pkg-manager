@@ -22,7 +22,9 @@ SUNSHINE_SITE = "https://tak0dan.github.io/sunshineos-site/"
 SUNSHINE_GITHUB = "https://github.com/tak0dan/SunshineOS"
 ALL_SOURCES = system.available_sources()   # what this computer can use: its base and the managers found on it
 # Every source there is. Saved settings may name any of them, so nothing is lost when a tool is missing for a while.
-KNOWN_SOURCES = ALL_SOURCES if WINDOWS else (*system.NATIVE_SOURCES, *detect.STORE_ORDER)
+KNOWN_SOURCES = ALL_SOURCES if WINDOWS else tuple(
+    s for s in (*system.NATIVE_SOURCES, *detect.STORE_ORDER)
+    if s not in detect.LANGUAGE_SOURCES or system.front_end_knows_languages())
 DEFAULT_RADIUS = 12
 FILE_ONLY = ("show_sunshine_ad",)       # only editing the configuration file changes these
 MAX_RADIUS = 24

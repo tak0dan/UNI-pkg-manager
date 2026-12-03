@@ -51,12 +51,19 @@ def is_arch(os_release: dict | None = None) -> bool:
     return family(os_release) == "pacman"
 
 
+def front_end_knows_languages() -> bool:
+    """A front end says it can show npm, pnpm and pip by setting this before it imports the engine.
+    Sunshine Store up to 0.10 cannot, and crashes on a source it has no name for."""
+    return os.environ.get("UNI_FRONT_END_LANGUAGES") == "1"
+
+
 def linux_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
     """Sources to offer, in the default order: the native manager first, except that on Arch the AUR leads
     (an AUR helper wraps pacman). AppImage and Windows programs (Wine) need no manager, but neither runs in Termux."""
     release = detect.read_os_release() if os_release is None else os_release
     base = native(release, which)
-    languages = tuple(s for s, tools in detect.LANGUAGE_TOOLS.items() if any(which(t) for t in tools))
+    languages = tuple(s for s, tools in detect.LANGUAGE_TOOLS.items()
+                      if front_end_knows_languages() and any(which(t) for t in tools))
     if detect.is_termux(release):
         return ((base,) if base else ()) + languages
     found = {"appimage", "wine", *languages} | {name for name in ("flatpak", "snap") if which(name)}
