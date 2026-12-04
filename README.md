@@ -2,7 +2,8 @@
 
 A unified wrapper around native package managers and extra sources.
 
-## New in 0.8.1
+## New in 0.8.2
+- Running `uni` or its system alias `sunstore` without arguments shows argparse's missing-operation usage. Press Enter to open the terminal store or any other key to dismiss the message; `uni cli` and `sunstore cli` open it directly.
 - AUR installs and upgrades skip the PKGBUILD review pager in the Store flow. The `paru` and `yay` command options remain available when running UNI directly.
 - AUR package install commands, including Store updates, use the same review behavior.
 
@@ -13,8 +14,9 @@ uni --as apt install discord  # apt syntax, resolved through your hierarchy
 uni --as flatpak install com.discordapp.Discord --dry-run
 ```
 
-Type `uni` (or `sunstore`, `uni cli`, `uni-cli`) with nothing after it: it shows the commands and how to
-open or get Sunshine Store. UNI itself has no full-screen store; that is the store's.
+Run `uni` or its system alias `sunstore` with no arguments to see the required-operation usage. Press
+Enter to open the terminal store, or any other key to dismiss the message and return to your shell.
+Use `uni cli` or `sunstore cli` to open the terminal store directly.
 
 Design notes: [UNI_DESIGN.md](UNI_DESIGN.md).
 
@@ -39,7 +41,10 @@ UNI is the engine: a library and a command line. [Sunshine Store](https://github
 is the front end on top of it, as a window and in the terminal.
 
 ```
-uni                                    # what can be typed
+uni                                    # usage prompt; Enter opens the terminal store
+sunstore                               # the same command through its system alias
+uni cli                                # open the terminal store directly
+sunstore cli                           # same direct launch through the alias
 uni cli install htop                   # the same as: uni install htop   (also: uni-cli)
 uni store                              # Sunshine Store in the terminal, when it is installed
 uni catalog refresh | status | search krita

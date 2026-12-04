@@ -172,12 +172,13 @@ class BareCommand(unittest.TestCase):
         return code, out.getvalue()
 
     def test_every_bare_spelling_is_a_welcome_and_exit_0(self):
-        for prog, argv in (("uni", []), ("sunstore", []), ("uni", ["cli"]), ("sunstore", ["cli"]),
-                           ("uni-cli", []), ("uni-cli.exe", [])):
+        for prog, argv in (("uni", []), ("sunstore", []), ("uni-cli", []), ("uni-cli.exe", [])):
             code, text = self.run_cli(argv, prog)
             self.assertEqual(code, 0, (prog, argv))
             self.assertIn("usage:", text)
-            self.assertIn("Sunshine Store", text)
+            self.assertIn("the following arguments are required: op", text)
+            self.assertIn("[ENTER]", text)
+            self.assertIn("[Any button]", text)
 
     def test_cli_prefix_reaches_the_same_commands(self):
         for prog, argv in (("uni", ["cli", "--version"]), ("uni-cli", ["--version"]), ("sunstore", ["cli", "-V"])):

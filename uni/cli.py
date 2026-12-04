@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import dataclasses
+import io
+import os
 import re
 import shutil
 import sys
+from contextlib import redirect_stderr
 from dataclasses import asdict
 from pathlib import Path
 
@@ -400,11 +403,45 @@ def gui_hint(which=shutil.which) -> str:
 
 
 def _welcome() -> int:
-    """`uni`, `sunstore` or `uni cli` with nothing after it: say what can be typed."""
-    print(f"uni {__version__}: one command line for every package manager on this computer\n")
-    print(full_usage())
-    print(f"\n{gui_hint()}")
-    return EXIT_OK
+    """Show argparse's missing-operation message; Enter opens the TUI, another key dismisses it."""
+    from .engine import cli as engine_cli
+
+    message = io.StringIO()
+    try:
+        with redirect_stderr(message):
+            frontends._uni_parser().parse_args([])
+    except SystemExit:
+        pass
+    print(message.getvalue(), end="")
+    print("\nPRESS: [ENTER]: To open TUI\n       [Any button]: To close the message")
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return EXIT_OK
+
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            open_store = msvcrt.getwch() in ("\r", "\n")
+        else:
+            fd = sys.stdin.fileno()
+            if os.isatty(fd):
+                import termios
+                import tty
+
+                settings = termios.tcgetattr(fd)
+                try:
+                    tty.setraw(fd)
+                    open_store = sys.stdin.read(1) in ("\r", "\n")
+                finally:
+                    termios.tcsetattr(fd, termios.TCSADRAIN, settings)
+                    print()
+            else:
+                prompt = "PRESS: [ENTER]: To open TUI\n       [Any button]: To close the message "
+                open_store = input(prompt).strip() == ""
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return EXIT_OK
+    return engine_cli.main(["store"]) if open_store else EXIT_OK
 
 
 def main(argv: list[str] | None = None, prog: str | None = None) -> int:
@@ -417,8 +454,13 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     cli_name = prog.lower().removesuffix(".exe") == "uni-cli"      # not a foreign syntax called "cli"
     if cli_name:
         prog = "uni"
-    if argv[:1] == ["cli"] and (cli_name or not prog.startswith("uni-")):
+    cli_prefix = bool(argv[:1] == ["cli"] and (cli_name or not prog.startswith("uni-")))
+    if cli_prefix:
         argv = argv[1:]
+        if not argv:
+            from .engine import cli as engine_cli
+
+            return engine_cli.main(["store"])
     if argv and argv[0] in ("-h", "--help", "help"):
         print(full_usage())
         return EXIT_OK
