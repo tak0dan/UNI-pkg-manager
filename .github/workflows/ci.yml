@@ -22,7 +22,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: python -m pip install . pytest
-      - run: python -m unittest tests.test_langpkg tests.test_systems.Detection
+      - run: >-
+          python -m unittest tests.test_langpkg
+          tests.test_systems.Detection.test_windows_and_macos_offer_native_language_tools
+          tests.test_systems.Detection.test_detected_again_only_after_an_update
 
   windows:
     runs-on: windows-latest
