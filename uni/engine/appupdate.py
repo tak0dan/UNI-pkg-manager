@@ -93,7 +93,11 @@ def command(update: Update, which=shutil.which) -> list:
         return []
     if update.channel == "aur":
         helper = next((h for h in system.AUR_HELPERS if which(h)), "")
-        return [helper, "-S", PACKAGE] if helper else []
+        if not helper:
+            return []
+        from .actions import aur_review_flags
+
+        return [helper, "-S", *aur_review_flags(helper), PACKAGE]
     tag = "v" + update.version
     if sys.platform == "win32":
         script = f"$env:SUNSTORE_REF='{tag}'; irm {RAW}{tag}/install.ps1 | iex"

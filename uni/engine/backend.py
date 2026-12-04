@@ -717,7 +717,8 @@ def command_for(p: Pkg, remove: bool = False) -> str:
     if p.source == "aur":
         if remove:
             return f"sudo pacman -Rns {p.name}"
-        return f"{'paru' if shutil.which('paru') else 'yay'} -S {p.name}"
+        helper = "paru" if shutil.which("paru") else "yay"
+        return " ".join([helper, "-S", *actions.aur_review_flags(helper), p.name])
     return f"flatpak {'uninstall' if remove else 'install flathub'} {p.app_id}"
 
 

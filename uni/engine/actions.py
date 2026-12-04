@@ -90,6 +90,15 @@ def aur_helper() -> str:
     return next((h for h in ("paru", "yay") if shutil.which(h)), "")
 
 
+def aur_review_flags(helper: str) -> list[str]:
+    """Keep package installs in the Store's flow instead of opening an unreadable PKGBUILD pager."""
+    if helper == "paru":
+        return ["--skipreview"]
+    if helper == "yay":
+        return ["--answerdiff=None", "--answeredit=None"]
+    return []
+
+
 def helper_ready() -> bool:
     """The helper only gets the remembered authorisation when installed with its polkit policy."""
     return os.access(HELPER, os.X_OK) and os.path.exists(POLICY)
@@ -176,7 +185,8 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
     if aur:
         if not helper:
             raise ValueError("Installing from the AUR needs paru or yay.")
-        argv = [helper, "-S", "--needed", "--noconfirm", "--sudo", "pkexec", *[c.ref for c in aur]]
+        argv = [helper, "-S", "--needed", "--noconfirm", *aur_review_flags(helper), "--sudo", "pkexec",
+                *[c.ref for c in aur]]
         steps.append(Step(_title(aur) + " from the AUR", argv, aur))
 
     flatpak = [c for c in changes if c.source == "flatpak"]
@@ -245,7 +255,8 @@ def update_plan(remember: bool = True, helper: str | None = None) -> list:
     helper = aur_helper() if helper is None else helper
     steps = [Step("Updating system packages", argv) for argv in privileged({"upgrade": True}, remember)]
     if helper:
-        steps.append(Step("Updating AUR packages", [helper, "-Sua", "--noconfirm", "--sudo", "pkexec"]))
+        steps.append(Step("Updating AUR packages", [helper, "-Sua", "--noconfirm", *aur_review_flags(helper),
+                                                      "--sudo", "pkexec"]))
     if shutil.which("flatpak"):
         steps.append(Step("Updating Flatpak apps", ["flatpak", "update", "-y", "--noninteractive"]))
     return steps + _language_updates()

@@ -2,6 +2,10 @@
 
 A unified wrapper around native package managers and extra sources.
 
+## New in 0.8.1
+- AUR installs and upgrades skip the PKGBUILD review pager in the Store flow. The `paru` and `yay` command options remain available when running UNI directly.
+- AUR package install commands, including Store updates, use the same review behavior.
+
 ```
 uni install discord           # resolves to the right package on this distro
 uni search swww               # one table across every enabled source
