@@ -1,5 +1,6 @@
 """The engine's commands: everything a front end can do.
 
+  uni aur-review install NAME... | upgrade   review AUR recipes and ownership, then explicitly approve
   uni store                                open Sunshine Store in the terminal (when it is installed)
   uni catalog refresh [--force] | status | search WORDS... | tick
   uni addons kinds | browse KIND [--search TEXT] | install KIND ID [--file N] | remove ID | list
@@ -15,7 +16,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-NAMES = ("store", "catalog", "addons", "widgets", "news", "profile", "appimage", "winapps")
+NAMES = ("aur-review", "store", "catalog", "addons", "widgets", "news", "profile", "appimage", "winapps")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -133,6 +134,10 @@ def _profile(args) -> int:
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["aur-review"]:
+        from .. import aur_review
+
+        return aur_review.main(argv[1:])
     # appimage and winapps keep their own argument handling
     if argv[:1] == ["appimage"]:
         from . import appimage

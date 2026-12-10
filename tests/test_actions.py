@@ -64,7 +64,7 @@ class Planning(unittest.TestCase):
         sent = json.loads(root[0].argv[2])
         self.assertEqual(sent, {"remove": ["nano", "gone"], "install": ["htop"], "snap_install": ["hello"]})
         self.assertEqual(len(H.commands(root[0].argv[2])), 3, "the helper accepts what the planner sends")
-        self.assertEqual([s.argv[0] for s in steps], ["pkexec", "paru", "flatpak"])
+        self.assertEqual([s.argv[0] for s in steps], ["pkexec", actions.python(), "flatpak"])
 
     def test_every_change_is_accounted_for_exactly_once(self):
         for remember in (True, False):
@@ -90,16 +90,16 @@ class Planning(unittest.TestCase):
 
     def test_aur_install_requires_visible_review_without_auto_answers(self):
         step = next(s for s in actions.plan([C("aur", "fake-safe", "fake-safe")], helper="paru")
-                    if s.argv[0] == "paru")
-        self.assertIn("--review", step.argv)
+                    if "uni.aur_review" in s.argv)
+        self.assertIn("uni.aur_review", step.argv)
         self.assertNotIn("--noconfirm", step.argv)
         self.assertNotIn("--skipreview", step.argv)
 
     def test_aur_updates_require_visible_review_without_auto_answers(self):
         with mock.patch("shutil.which", return_value=None):
             steps = actions.update_plan(False, "paru")
-        step = next(s for s in steps if s.argv[0] == "paru")
-        self.assertIn("--review", step.argv)
+        step = next(s for s in steps if "uni.aur_review" in s.argv)
+        self.assertIn("uni.aur_review", step.argv)
         self.assertNotIn("--noconfirm", step.argv)
 
 

@@ -172,7 +172,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual([s for s, _ in found], ["pacman", "aur", "flatpak"])
         self.assertEqual(found[0][1][0].argv, ["pacman", "-Syu", "--noconfirm"])
         aur_argv = found[1][1][0].argv
-        self.assertIn("--review", aur_argv)
+        self.assertIn("uni.aur_review", aur_argv)
         self.assertNotIn("--noconfirm", aur_argv)
 
     def test_windows_managers(self):

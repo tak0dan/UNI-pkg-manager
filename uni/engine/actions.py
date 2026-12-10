@@ -82,6 +82,8 @@ class Step:
     argv: list
     changes: list = field(default_factory=list)  # what is done when this step succeeds
     ok_codes: tuple = ()                         # other exit codes that mean there was nothing left to do
+    aur_targets: tuple = ()
+    aur_upgrade: bool = False
 
 
 def aur_helper() -> str:
@@ -185,9 +187,9 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
     if aur:
         if not helper:
             raise ValueError("Installing from the AUR needs paru or yay.")
-        argv = [helper, "-S", "--needed", *aur_review_flags(helper), "--sudo", "pkexec",
-                *[c.ref for c in aur]]
-        steps.append(Step(_title(aur) + " from the AUR", argv, aur))
+        targets = tuple(c.ref for c in aur)
+        argv = [python(), "-m", "uni.aur_review", "install", *targets]
+        steps.append(Step(_title(aur) + " from the AUR", argv, aur, aur_targets=targets))
 
     flatpak = [c for c in changes if c.source == "flatpak"]
     if flatpak:
@@ -255,8 +257,8 @@ def update_plan(remember: bool = True, helper: str | None = None) -> list:
     helper = aur_helper() if helper is None else helper
     steps = [Step("Updating system packages", argv) for argv in privileged({"upgrade": True}, remember)]
     if helper:
-        steps.append(Step("Updating AUR packages", [helper, "-Sua", *aur_review_flags(helper),
-                                                      "--sudo", "pkexec"]))
+        steps.append(Step("Updating AUR packages", [python(), "-m", "uni.aur_review", "upgrade"],
+                          aur_upgrade=True))
     if shutil.which("flatpak"):
         steps.append(Step("Updating Flatpak apps", ["flatpak", "update", "-y", "--noninteractive"]))
     return steps + _language_updates()

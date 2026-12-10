@@ -236,8 +236,8 @@ class AurBackend(Backend):
         return run(["pacman", "-Q", ref])[0] == 0
 
     def install(self, cands, yes):
-        # The helper reviews PKGBUILDs and asks questions, so it always runs interactively.
-        return [Step([self.binary, "-S", *[c.arg for c in cands]], interactive=True)]
+        # --yes never approves untrusted build code. The same gate serves CLI and Store.
+        return [Step([sys.executable, "-m", "uni.aur_review", "install", *[c.arg for c in cands]], interactive=True)]
 
     def remove(self, cands, yes, flags=frozenset()):
         return PacmanBackend().remove(cands, yes, flags)

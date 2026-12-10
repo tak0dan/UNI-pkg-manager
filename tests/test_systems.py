@@ -159,7 +159,7 @@ class StoreUpdates(unittest.TestCase):
     def test_commands(self):
         aur = appupdate.Update("0.9.0", "aur", "")
         self.assertEqual(appupdate.command(aur, has("yay")),
-                         ["yay", "-S", "--diffmenu", "--answerdiff=All", "sunshine-store"])
+                         [actions.python(), "-m", "uni.aur_review", "install", "sunshine-store"])
         self.assertEqual(appupdate.command(aur, has()), [])
         self.assertEqual(appupdate.command(appupdate.Update("1;id", "github", ""), has()), [])
 
