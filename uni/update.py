@@ -34,7 +34,9 @@ def sections(available: dict[str, Backend], yes: bool = False, only: list[str] |
         if sid == "pacman":
             steps = [Step(["pacman", "-Syu", *y("--noconfirm")], True, interactive=True)]
         elif sid == "aur":
-            steps = [Step([backend.binary, "-Sua"], interactive=True)]
+            from .engine.actions import aur_review_flags
+
+            steps = [Step([backend.binary, "-Sua", *aur_review_flags(backend.binary)], interactive=True)]
         elif sid == "apt":
             steps = [Step(["apt", "update"], True),
                      Step(["apt", "upgrade", *y("-y")], True, interactive=not yes)]
@@ -73,6 +75,8 @@ def sections(available: dict[str, Backend], yes: bool = False, only: list[str] |
                                                              or not only and native == "pacman"):
         helper = next((h for h in ("paru", "yay") if shutil.which(h)), None)
         if helper:
+            from .engine.actions import aur_review_flags
+
             at = next(i for i, (s, _) in enumerate(found) if s == "pacman") + 1 if found else 0
-            found.insert(at, ("aur", [Step([helper, "-Sua"], interactive=True)]))
+            found.insert(at, ("aur", [Step([helper, "-Sua", *aur_review_flags(helper)], interactive=True)]))
     return found

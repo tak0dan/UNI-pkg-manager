@@ -91,11 +91,11 @@ def aur_helper() -> str:
 
 
 def aur_review_flags(helper: str) -> list[str]:
-    """Keep package installs in the Store's flow instead of opening an unreadable PKGBUILD pager."""
+    """Show AUR build changes and leave the final decision to the user."""
     if helper == "paru":
-        return ["--skipreview"]
+        return ["--review"]
     if helper == "yay":
-        return ["--answerdiff=None", "--answeredit=None"]
+        return ["--diffmenu", "--answerdiff=All"]
     return []
 
 
@@ -185,7 +185,7 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
     if aur:
         if not helper:
             raise ValueError("Installing from the AUR needs paru or yay.")
-        argv = [helper, "-S", "--needed", "--noconfirm", *aur_review_flags(helper), "--sudo", "pkexec",
+        argv = [helper, "-S", "--needed", *aur_review_flags(helper), "--sudo", "pkexec",
                 *[c.ref for c in aur]]
         steps.append(Step(_title(aur) + " from the AUR", argv, aur))
 
@@ -255,7 +255,7 @@ def update_plan(remember: bool = True, helper: str | None = None) -> list:
     helper = aur_helper() if helper is None else helper
     steps = [Step("Updating system packages", argv) for argv in privileged({"upgrade": True}, remember)]
     if helper:
-        steps.append(Step("Updating AUR packages", [helper, "-Sua", "--noconfirm", *aur_review_flags(helper),
+        steps.append(Step("Updating AUR packages", [helper, "-Sua", *aur_review_flags(helper),
                                                       "--sudo", "pkexec"]))
     if shutil.which("flatpak"):
         steps.append(Step("Updating Flatpak apps", ["flatpak", "update", "-y", "--noninteractive"]))

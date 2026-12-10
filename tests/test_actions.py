@@ -88,6 +88,20 @@ class Planning(unittest.TestCase):
     def test_update_without_remembering_uses_plain_pkexec(self):
         self.assertEqual(actions.update_plan(False, "")[0].argv, ["pkexec", "pacman", "-Syu", "--noconfirm"])
 
+    def test_aur_install_requires_visible_review_without_auto_answers(self):
+        step = next(s for s in actions.plan([C("aur", "fake-safe", "fake-safe")], helper="paru")
+                    if s.argv[0] == "paru")
+        self.assertIn("--review", step.argv)
+        self.assertNotIn("--noconfirm", step.argv)
+        self.assertNotIn("--skipreview", step.argv)
+
+    def test_aur_updates_require_visible_review_without_auto_answers(self):
+        with mock.patch("shutil.which", return_value=None):
+            steps = actions.update_plan(False, "paru")
+        step = next(s for s in steps if s.argv[0] == "paru")
+        self.assertIn("--review", step.argv)
+        self.assertNotIn("--noconfirm", step.argv)
+
 
 class Icons(unittest.TestCase):
     def setUp(self):

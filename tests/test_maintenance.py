@@ -171,6 +171,9 @@ class UpdateTests(unittest.TestCase):
             found = update.sections(available, yes=True)
         self.assertEqual([s for s, _ in found], ["pacman", "aur", "flatpak"])
         self.assertEqual(found[0][1][0].argv, ["pacman", "-Syu", "--noconfirm"])
+        aur_argv = found[1][1][0].argv
+        self.assertIn("--review", aur_argv)
+        self.assertNotIn("--noconfirm", aur_argv)
 
     def test_windows_managers(self):
         available = {"winget": backends.WingetBackend(), "msstore": backends.MsStoreBackend(),
