@@ -25,6 +25,8 @@ OTHER_MANAGERS = ("winget", "choco", "scoop", "flatpak", "snap", "nix", "brew", 
 
 def _present(tool: str, which) -> bool:
     # pip is also commonly installed as `python -m pip` without a pip executable on PATH.
+    if tool == "brew" and not which(tool):     # Homebrew on Linux lives outside PATH until the shell is set up
+        return any(os.access(os.path.expanduser(p), os.X_OK) for p in ("/home/linuxbrew/.linuxbrew/bin/brew", "~/.linuxbrew/bin/brew"))
     return bool(which(tool)) or (tool == "pip" and which is shutil.which and importlib.util.find_spec("pip") is not None)
 
 

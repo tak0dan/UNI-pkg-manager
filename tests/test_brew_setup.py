@@ -26,3 +26,16 @@ class BrewSetup(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ForeignManagers(unittest.TestCase):
+    def test_pacman_system_offers_apt_dnf_zypper_with_install_recipe(self):
+        with mock.patch.object(sys, "platform", "linux"), mock.patch.object(ss, "_native", return_value="pacman"):
+            self.assertTrue({"apt", "dnf", "zypper"} <= set(ss.toggles()))
+            r = ss.recipe("dnf", which=lambda n: None)
+        self.assertFalse(r.manual)
+        self.assertEqual(r.steps[0].argv[-1] if hasattr(r.steps[0], "argv") else r.steps[0].cmd[-1], "dnf")
+
+    def test_debian_system_does_not_offer_them(self):
+        with mock.patch.object(sys, "platform", "linux"), mock.patch.object(ss, "_native", return_value="apt"):
+            self.assertNotIn("dnf", ss.toggles())

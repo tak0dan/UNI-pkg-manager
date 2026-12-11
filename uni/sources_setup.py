@@ -15,6 +15,7 @@ from .engine import system
 from .backends import Step
 
 TOGGLES_LINUX = ("flatpak", "snap", "aur", "nix", "appimage", "brew", "npm", "pnpm", "pip")
+FOREIGN_MANAGERS = ("apt", "dnf", "zypper")   # other distributions' managers that pacman can install
 TOGGLES_WINDOWS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap", "npm", "pnpm", "pip")
 
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
@@ -60,7 +61,11 @@ class Setup:
 def toggles() -> tuple[str, ...]:
     if detect.is_termux():
         return ()  # none of the extra sources runs on Android's libc
-    return TOGGLES_WINDOWS if sys.platform == "win32" else TOGGLES_LINUX
+    if sys.platform == "win32":
+        return TOGGLES_WINDOWS
+    if sys.platform.startswith("linux") and _native(shutil.which) == "pacman":
+        return (*TOGGLES_LINUX, *FOREIGN_MANAGERS)    # Arch's repositories carry apt, dnf and zypper
+    return TOGGLES_LINUX
 
 
 def _native(which) -> str:
@@ -173,6 +178,10 @@ def recipe(source: str, which=shutil.which) -> Setup:
         if source == "flatpak" and sys.platform != "win32":
             steps = [Step(["flatpak", "remote-add", "--if-not-exists", "flathub", FLATHUB_REPO], root=True)]
         return Setup(source, steps, [f"{source} is already installed."])
+
+    if source in FOREIGN_MANAGERS:
+        return Setup(source, [Step(["pacman", "-S", "--needed", source], root=True, interactive=True)],
+                     [f"Installs {source} from the pacman repositories, to manage {source} packages next to pacman's."])
 
     if source in system.LANGUAGE_SOURCES:
         if source == "pnpm" and which("npm"):
