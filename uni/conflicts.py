@@ -83,6 +83,25 @@ def plan(conflicts, choice: str) -> dict:
     return {"before": [], "pacman_args": []}
 
 
+def retry_commands(argv: list, conflicts, choice: str, helper: str = "/usr/lib/uni/sunstore-helper") -> list[list]:
+    """The commands that redo a failed root step after a choice: a list of argv lists to run in order, or [] for cancel.
+    Understands the two shapes the store uses: pkexec on the helper with a JSON request, and plain pkexec pacman."""
+    if choice not in ("overwrite", "remove") or not conflicts:
+        return []
+    names, paths = owners(conflicts), [c["path"] for c in conflicts]
+    if len(argv) == 3 and argv[0] == "pkexec" and argv[1] == helper:
+        request = json.loads(argv[2])
+        if choice == "overwrite":
+            return [["pkexec", helper, json.dumps({**request, "overwrite": paths})]]
+        return [["pkexec", helper, json.dumps({"remove": names})], argv] if names else []
+    if choice == "overwrite" and "pacman" in argv:
+        at = argv.index("pacman") + 2          # after the operation (-S, -Syu, -U …)
+        return [[*argv[:at], *[a for p in paths for a in ("--overwrite", p)], *argv[at:]]]
+    if choice == "remove" and names:
+        return [["pkexec", "pacman", "-R", "--noconfirm", "--", *names], argv]
+    return []
+
+
 def ask(conflicts, stdin=None) -> str:
     """Show the conflicts and read the choice (a front end's window answers through the terminal's input).
     Returns 'overwrite', 'remove' or '' (cancel); end of input cancels."""

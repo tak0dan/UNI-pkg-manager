@@ -13,6 +13,7 @@ to the tools, no files, no addresses, no extra options.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -56,16 +57,17 @@ def system() -> tuple:
     raise ValueError("this system has no package manager the helper knows")
 
 
-def native_commands(base: tuple, remove: list, upgrade: bool, install: list) -> list:
+def native_commands(base: tuple, remove: list, upgrade: bool, install: list, overwrite: list | None = None) -> list:
     manager, rolling = base
     out = []
+    over = [a for path in (overwrite or []) for a in ("--overwrite", path)] if base[0] == "pacman" else []
     if manager == "pacman":
         if remove:
             out.append([PACMAN, "-Rns", "--noconfirm", "--", *remove])
         if upgrade:
-            out.append([PACMAN, "-Syu", "--noconfirm"])
+            out.append([PACMAN, "-Syu", "--noconfirm", *over])
         if install:
-            out.append([PACMAN, "-S", "--noconfirm", "--needed", "--", *install])
+            out.append([PACMAN, "-S", "--noconfirm", "--needed", *over, "--", *install])
     elif manager == "apt":
         if remove:
             out.append([APT, "remove", *APT_OPTIONS, "--", *remove])
@@ -98,10 +100,19 @@ def native_commands(base: tuple, remove: list, upgrade: bool, install: list) -> 
     return out
 
 
+def _owned(path: str) -> bool:
+    """Some installed package owns this file (pacman -Qo)."""
+    try:
+        return subprocess.run([PACMAN, "-Qqo", "--", path], env=ENV, stdin=subprocess.DEVNULL, capture_output=True,
+                              check=False).returncode == 0
+    except OSError:
+        return False
+
+
 def commands(request: str, base: tuple | None = None) -> list:
     """The argv lists for a request, or ValueError. Nothing runs unless the whole request is valid."""
     data = json.loads(request)
-    if not isinstance(data, dict) or set(data) - {*LISTS, "upgrade"}:
+    if not isinstance(data, dict) or set(data) - {*LISTS, "upgrade", "overwrite"}:
         raise ValueError("unknown request")
     upgrade = data.get("upgrade", False)
     if not isinstance(upgrade, bool):
@@ -116,9 +127,17 @@ def commands(request: str, base: tuple | None = None) -> list:
             if not isinstance(name, str) or not NAME.fullmatch(name) or name.endswith(("-", ".rpm", ".deb")):
                 raise ValueError(f"not a package name: {name!r}")
         names[key] = value
+    overwrite = data.get("overwrite", [])
+    if not isinstance(overwrite, list) or len(overwrite) > MAX_NAMES:
+        raise ValueError("overwrite must be a list of file paths")
+    for path in overwrite:
+        # only a plain absolute path of a file that some package already owns (never a pattern, never a path that climbs)
+        if (not isinstance(path, str) or not path.startswith("/") or any(c in path for c in "*?[]\n\0")
+                or os.path.normpath(path) != path or not _owned(path)):
+            raise ValueError(f"cannot overwrite: {path!r}")
     out = []
     if names["remove"] or names["install"] or upgrade:
-        out = native_commands(base or system(), names["remove"], upgrade, names["install"])
+        out = native_commands(base or system(), names["remove"], upgrade, names["install"], overwrite)
     # snap has no "--": the name pattern already forbids anything starting with "-".
     if names["snap_remove"]:
         out.append([SNAP, "remove", *names["snap_remove"]])

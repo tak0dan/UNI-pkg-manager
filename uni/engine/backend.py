@@ -638,6 +638,13 @@ def trending_aur(n: int = 12) -> list:
     return rows_to_apps(index.trending("aur", n * 3), "aur", n)
 
 
+def trending_source(source: str, n: int = 12) -> list:
+    """The most popular apps of one source (Flathub, AppImage ...), for a section of the front page."""
+    if not index.exists():
+        return []
+    return rows_to_apps(index.trending(source, n * 3), source, n)
+
+
 def related_software(ident: str, label: str) -> list:
     """Relationship groups for one product page (clients, plugins, forks of it; what it is a client or fork of)."""
     if not index.exists():

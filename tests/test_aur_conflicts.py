@@ -58,3 +58,41 @@ class Conflicts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Retry(unittest.TestCase):
+    helper = "/usr/lib/uni/sunstore-helper"
+    c = [{"path": "/usr/share/fish/vendor_completions.d/pnpm.fish", "owner": "pnpm"}]
+
+    def test_helper_request_gets_overwrite(self):
+        import json
+        argv = ["pkexec", self.helper, json.dumps({"install": ["a"]})]
+        out = r.retry_commands(argv, self.c, "overwrite", self.helper)
+        self.assertEqual(json.loads(out[0][2]), {"install": ["a"], "overwrite": [self.c[0]["path"]]})
+
+    def test_helper_remove_then_original(self):
+        import json
+        argv = ["pkexec", self.helper, json.dumps({"install": ["a"]})]
+        out = r.retry_commands(argv, self.c, "remove", self.helper)
+        self.assertEqual(json.loads(out[0][2]), {"remove": ["pnpm"]})
+        self.assertEqual(out[1], argv)
+
+    def test_plain_pacman_gets_overwrite_after_operation(self):
+        out = r.retry_commands(["pkexec", "pacman", "-S", "--needed", "--", "a"], self.c, "overwrite")
+        self.assertEqual(out[0][:5], ["pkexec", "pacman", "-S", "--overwrite", self.c[0]["path"]])
+
+    def test_cancel_runs_nothing(self):
+        self.assertEqual(r.retry_commands(["pkexec", "pacman", "-S", "a"], self.c, ""), [])
+
+
+class HelperOverwrite(unittest.TestCase):
+    def test_overwrite_rules(self):
+        import json
+        from uni.engine import helper as h
+        base = ("pacman", False)
+        with mock.patch.object(h, "_owned", lambda p: p.startswith("/usr/")):
+            ok = h.commands(json.dumps({"install": ["a"], "overwrite": ["/usr/share/x.fish"]}), base)
+            self.assertIn("--overwrite", ok[0])
+            for bad in ("/etc/shadow", "/usr/share/*", "relative", "/usr/../etc/x", "/usr/a\nb"):
+                with self.assertRaises(ValueError):
+                    h.commands(json.dumps({"install": ["a"], "overwrite": [bad]}), base)
