@@ -19,10 +19,16 @@ from html import unescape
 from .catalogue import CACHE
 
 RELEASES = "https://github.com/tak0dan/{}/releases.atom"
-FEEDS = ((("Sunshine Store", RELEASES.format("sunshine-store")), ("UNI", RELEASES.format("UNI-pkg-manager")),
-          ("Sunshine OS", RELEASES.format("SunshineOS"))) if sys.platform == "win32" else
-         (("Arch Linux", "https://archlinux.org/feeds/news/"), ("Sunshine OS", RELEASES.format("SunshineOS")),
-          ("Sunshine Store", RELEASES.format("sunshine-store"))))
+# Everything that belongs to Sunshine OS and Windfall: each repository's releases
+PROJECTS = (("Sunshine OS", "SunshineOS"), ("Sunshine Store", "sunshine-store"), ("UNI", "UNI-pkg-manager"),
+            ("Windfall", "windfall"), ("Sunshine repo", "sunshineos-repo"), ("Plasma theme", "sunshine-plasma-theme"),
+            ("suspcheck", "suspcheck"), ("Snapshots", "sunshine-snapshot"), ("Devvm", "sunshine-devvm"),
+            ("Calamares", "calamares-sunshine"), ("Star map", "sunshine-starmap"))
+PROJECT_FEEDS = tuple((label, RELEASES.format(repo)) for label, repo in PROJECTS)
+FEEDS = (PROJECT_FEEDS if sys.platform == "win32" else
+         (("Arch Linux", "https://archlinux.org/feeds/news/"), *PROJECT_FEEDS))
+PER_FEED = 2                    # so one busy project cannot fill the list
+CACHE_FORMAT = 2                # raised when the list of feeds changes: an older cache is read once more, not trusted as fresh
 MAX_BYTES = 1024 * 1024
 MAX_AGE = 3 * 3600
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -47,7 +53,7 @@ def _date(value: str) -> str:
         return ""
 
 
-def parse(data: bytes, source: str, limit: int = 6) -> list:
+def parse(data: bytes, source: str, limit: int = 6, body: int = 220) -> list:
     """RSS or Atom items as dicts. Raises ValueError for anything suspicious or unreadable."""
     if len(data) > MAX_BYTES or b"<!DOCTYPE" in data or b"<!ENTITY" in data:
         raise ValueError("feed refused")
@@ -64,9 +70,9 @@ def parse(data: bytes, source: str, limit: int = 6) -> list:
         title = _text(item.findtext(f"{ATOM}title" if atom else "title"), 110)
         if not title or not url.startswith("https://"):
             continue
-        body = item.findtext(f"{ATOM}content" if atom else "description")
+        text = item.findtext(f"{ATOM}content" if atom else "description")
         when = item.findtext(f"{ATOM}updated" if atom else "pubDate")
-        out.append({"source": source, "title": title, "url": url.strip(), "date": _date(when), "summary": _text(body, 220)})
+        out.append({"source": source, "title": title, "url": url.strip(), "date": _date(when), "summary": _text(text, body)})
     return out
 
 
@@ -85,12 +91,15 @@ def cached() -> list:
 
 def fresh() -> bool:
     try:
+        with open(cache_path(), encoding="utf-8") as f:
+            if json.load(f).get("format") != CACHE_FORMAT:
+                return False
         return time.time() - os.path.getmtime(cache_path()) < MAX_AGE
-    except OSError:
+    except (OSError, ValueError, AttributeError):
         return False
 
 
-def latest(limit: int = 12) -> list:
+def latest(limit: int = 14) -> list:
     """Newest first. Uses the cache while it is fresh; keeps it when every feed fails."""
     if fresh() or os.environ.get("SUNSHINE_STORE_OFFLINE") == "1":
         return cached()[:limit]
@@ -99,7 +108,7 @@ def latest(limit: int = 12) -> list:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "sunshine-store"})
             with urllib.request.urlopen(req, timeout=15) as r:
-                items += parse(r.read(MAX_BYTES + 1), source, 4)
+                items += parse(r.read(MAX_BYTES + 1), source, PER_FEED)
         except (OSError, ValueError):
             continue
     if not items:
@@ -107,6 +116,49 @@ def latest(limit: int = 12) -> list:
     items.sort(key=lambda i: i["date"], reverse=True)
     os.makedirs(CACHE, exist_ok=True)
     with open(cache_path() + ".tmp", "w", encoding="utf-8") as f:
-        json.dump({"items": items}, f)
+        json.dump({"format": CACHE_FORMAT, "items": items}, f)
     os.replace(cache_path() + ".tmp", cache_path())
     return items[:limit]
+
+
+def archive_path() -> str:
+    return os.path.join(CACHE, "news-all.json")
+
+
+def archive_cached() -> list:
+    """The last log answer, without any network."""
+    try:
+        with open(archive_path(), encoding="utf-8") as f:
+            return [i for i in json.load(f)["items"] if str(i.get("url", "")).startswith("https://")]
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        return []
+
+
+def archive(per_feed: int = 15, force: bool = False) -> list:
+    """The whole log: every item of every feed, newest first, with longer summaries. Cached like the front page news;
+    the last good answer is kept when the network fails."""
+    path = archive_path()
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = [i for i in json.load(f)["items"] if str(i.get("url", "")).startswith("https://")]
+        age = time.time() - os.path.getmtime(path)
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        old, age = [], MAX_AGE
+    if (not force and age < MAX_AGE) or os.environ.get("SUNSHINE_STORE_OFFLINE") == "1":
+        return old
+    items = []
+    for source, url in FEEDS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "sunshine-store"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                items += parse(r.read(MAX_BYTES + 1), source, per_feed, 2500)
+        except (OSError, ValueError):
+            continue
+    if not items:
+        return old
+    items.sort(key=lambda i: i["date"], reverse=True)
+    os.makedirs(CACHE, exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump({"items": items}, f)
+    os.replace(path + ".tmp", path)
+    return items

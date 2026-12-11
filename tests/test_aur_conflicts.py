@@ -96,3 +96,19 @@ class HelperOverwrite(unittest.TestCase):
             for bad in ("/etc/shadow", "/usr/share/*", "relative", "/usr/../etc/x", "/usr/a\nb"):
                 with self.assertRaises(ValueError):
                     h.commands(json.dumps({"install": ["a"], "overwrite": [bad]}), base)
+
+
+class NewsArchive(unittest.TestCase):
+    def test_parse_keeps_longer_summary_when_asked(self):
+        from uni.engine import news
+        atom = (b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>v1</title><link href="https://x.y/1"/>'
+                b'<updated>2026-12-11T00:00:00Z</updated><content>' + b"word " * 200 + b'</content></entry></feed>')
+        short = news.parse(atom, "P")[0]["summary"]
+        long = news.parse(atom, "P", 6, 2500)[0]["summary"]
+        self.assertLessEqual(len(short), 220)
+        self.assertGreater(len(long), 900)
+
+    def test_feeds_cover_the_projects(self):
+        from uni.engine import news
+        names = {label for label, _ in news.FEEDS}
+        self.assertTrue({"Sunshine OS", "Windfall", "Sunshine Store", "UNI"} <= names)
