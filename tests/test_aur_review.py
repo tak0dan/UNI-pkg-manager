@@ -24,6 +24,11 @@ class ReviewRouting(unittest.TestCase):
             steps = actions.update_plan(False, 'yay')
         self.assertTrue(any('uni.aur_review' in s.argv and 'upgrade' in s.argv for s in steps))
 
+    def test_aur_install_without_paru_or_yay_fails_clearly(self):
+        with mock.patch.object(actions, 'aur_helper', return_value=''):
+            with self.assertRaisesRegex(ValueError, 'needs paru or yay'):
+                actions.plan([actions.Change('aur', 'safe-local', 'Safe')], helper=None)
+
     def test_review_module_exists(self):
         self.assertIsNotNone(importlib.util.find_spec('uni.aur_review'))
 
@@ -90,7 +95,7 @@ class ReviewSession(unittest.TestCase):
         self.addCleanup(session.close)
         return session
 
-    def fake_suspcheck(self, verdict, check_code, findings=()):
+    def fake_suspcheck(self, verdict, check_code, findings=(), scan_code=0, score=None):
         """A stand-in `suspcheck` on PATH: `api scan` prints JSON, `check` records what it was given and exits with check_code."""
         bin_dir = self.root / 'bin'
         bin_dir.mkdir(exist_ok=True)
@@ -98,7 +103,8 @@ class ReviewSession(unittest.TestCase):
         script = bin_dir / 'suspcheck'
         script.write_text("#!/bin/sh\n"
                           f"echo \"$1 $2 $PKGBASE $(ls $2 | tr '\\n' ' ')\" >> {log}\n"
-                          f"if [ \"$1\" = api ]; then echo '{json.dumps({'verdict': verdict, 'findings': list(findings)})}'; exit 0; fi\n"
+                          f"if [ \"$1\" = api ] && [ {scan_code} -ne 0 ]; then exit {scan_code}; fi\n"
+                          f"if [ \"$1\" = api ]; then echo '{json.dumps({'verdict': verdict, 'score': score, 'findings': list(findings)})}'; exit 0; fi\n"
                           f"exit {check_code}\n")
         script.chmod(0o755)
         patcher = mock.patch.dict(os.environ, {'PATH': f"{bin_dir}:{os.environ['PATH']}"})
@@ -110,9 +116,10 @@ class ReviewSession(unittest.TestCase):
         self.fake_suspcheck('ask', 0, [
             {'level': 'warn', 'tier': None, 'source': 'patterns', 'text': 'downloads outside the checked source list', 'where': 'PKGBUILD'},
             {'level': 'ask', 'tier': 'alert', 'source': 'country-rules',
-             'text': 'a contact address of a maintainer ends in .ru: a@example.ru', 'where': 'PKGBUILD:1'}])
+             'text': 'a contact address of a maintainer ends in .ru: a@example.ru', 'where': 'PKGBUILD:1'}],
+            score=72)
         text = self.prepare().text
-        self.assertIn('suspcheck: ASK FIRST', text)
+        self.assertIn('suspcheck: ASK FIRST (score 72)', text)
         self.assertLess(text.index('[ALERT] a contact address'), text.index('[WARN] downloads outside'))
 
     def test_suspcheck_block_stops_the_build_before_makepkg(self):
@@ -124,6 +131,33 @@ class ReviewSession(unittest.TestCase):
         self.assertIn('check', log.read_text())
         self.assertIn('PKGBUILD', log.read_text())       # the gate got the folder with the reviewed files
         self.assertIn('safe-local', log.read_text())     # and the package base
+
+    def test_suspcheck_ask_builds_when_the_checker_accepts(self):
+        log = self.fake_suspcheck('ask', 0)
+        s = self.prepare()
+        self.assertEqual(self.R.build(s.path, s.digest), 0)
+        self.assertIn('check', log.read_text())
+        self.assertTrue(any(a[0][0] == 'makepkg' for a in self.executed))
+
+    def test_suspcheck_override_builds_when_the_checker_allows_it(self):
+        log = self.fake_suspcheck('block', 0)
+        s = self.prepare()
+        self.assertEqual(self.R.build(s.path, s.digest), 0)
+        self.assertIn('check', log.read_text())
+        self.assertTrue(any(a[0][0] == 'makepkg' for a in self.executed))
+
+    def test_offline_scan_is_reported_but_checker_can_allow_build(self):
+        log = self.fake_suspcheck('unknown', 0, scan_code=1)
+        s = self.prepare()
+        self.assertIn('suspcheck: unknown', s.text)
+        self.assertEqual(self.R.build(s.path, s.digest), 0)
+        self.assertIn('check', log.read_text())
+
+    def test_missing_suspcheck_is_explicit_and_does_not_fake_a_scan(self):
+        with mock.patch.object(self.R.shutil, 'which', return_value=None), \
+             mock.patch('sys.stderr', io.StringIO()) as stderr:
+            self.R.suspcheck_gate(self.root, 'safe-local')
+        self.assertIn('not installed', stderr.getvalue())
 
     def test_suspcheck_pass_builds(self):
         self.fake_suspcheck('pass', 0)

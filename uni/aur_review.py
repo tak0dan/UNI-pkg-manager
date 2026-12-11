@@ -102,9 +102,10 @@ def suspcheck_scan(base, files):
             if not isinstance(data, dict) or 'verdict' not in data:
                 raise ValueError(data.get('error', 'unexpected answer') if isinstance(data, dict) else 'unexpected answer')
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            return {'verdict': 'unknown', 'findings': [{'level': 'warn', 'tier': None, 'source': 'suspcheck',
-                                                        'text': f'suspcheck could not scan this recipe: {exc}'}]}
-    return {'verdict': data['verdict'],
+            return {'verdict': 'unknown', 'score': None,
+                    'findings': [{'level': 'warn', 'tier': None, 'source': 'suspcheck',
+                                  'text': f'suspcheck could not scan this recipe: {exc}'}]}
+    return {'verdict': data['verdict'], 'score': data.get('score'),
             'findings': [{k: f.get(k) for k in ('level', 'tier', 'source', 'text', 'where')} for f in data.get('findings', [])[:60]]}
 
 
@@ -297,7 +298,8 @@ def render_scan(scan):
     if scan is None:
         return ['suspcheck: not installed, so no malware, sanctions or maintainer-alert check was made.\n']
     word = {'pass': 'nothing suspicious', 'ask': 'ASK FIRST', 'block': 'BLOCKED', 'unknown': 'unknown'}.get(scan['verdict'], scan['verdict'])
-    out = [f"suspcheck: {word}\n"]
+    score = f" (score {scan['score']})" if scan.get('score') is not None else ""
+    out = [f"suspcheck: {word}{score}\n"]
     for f in sorted(scan['findings'], key=lambda f: f.get('tier') != 'alert'):
         label = 'ALERT' if f.get('tier') == 'alert' else (f.get('level') or 'note').upper()
         out.append(f"  [{label}] {visible(str(f.get('text')))}\n")
