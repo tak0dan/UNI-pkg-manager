@@ -6,6 +6,7 @@ A unified wrapper around native package managers and extra sources.
 - Running `uni` or its system alias `sunstore` without arguments shows argparse's missing-operation usage. Press Enter to open the terminal store or any other key to dismiss the message; `uni cli` and `sunstore cli` open it directly.
 - AUR installs and upgrades skip the PKGBUILD review pager in the Store flow. The `paru` and `yay` command options remain available when running UNI directly.
 - AUR package install commands, including Store updates, use the same review behavior.
+- UNI builds AUR recipes itself (reviewed bytes straight to `makepkg`), so the paru/yay hooks of suspcheck never see them. When `suspcheck` is installed UNI runs it twice: the scan result is part of the review text (maintainer alerts first), and the same gate paru and yay get runs before `makepkg`: block stops the build, ask uses the terminal (nobody to ask in the Store window means the build is not made), and a sanctions-list hit needs the sudo password.
 
 ```
 uni install discord           # resolves to the right package on this distro

@@ -16,6 +16,7 @@ import os
 from pathlib import Path, PurePosixPath
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -74,6 +75,48 @@ def metadata(names):
     if data.get('type') != 'multiinfo' or not isinstance(data.get('results'), list):
         raise ReviewError('Invalid AUR metadata; nothing was approved')
     return data['results']
+
+
+def _write_files(root, files):
+    for name, info in files.items():
+        dest = PurePosixPath(name)
+        if dest.is_absolute() or '..' in dest.parts or '.git' in dest.parts:
+            raise ReviewError('Invalid reviewed file path')
+        target = Path(root) / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(base64.b64decode(info['data'], validate=True))
+        target.chmod(0o755 if info['mode'] == '100755' else 0o644)
+
+
+def suspcheck_scan(base, files):
+    """What suspcheck (if installed) says about these exact recipe bytes. Data only: nothing is executed from the recipe."""
+    exe = shutil.which('suspcheck')
+    if not exe:
+        return None
+    with tempfile.TemporaryDirectory(prefix='uni-suspcheck-') as folder:
+        _write_files(folder, files)
+        try:
+            run = subprocess.run([exe, 'api', 'scan', folder], capture_output=True, stdin=subprocess.DEVNULL, timeout=180,
+                                 env={**os.environ, 'PKGBASE': base}, check=False)
+            data = json.loads(run.stdout.decode('utf-8', 'replace'))
+            if not isinstance(data, dict) or 'verdict' not in data:
+                raise ValueError(data.get('error', 'unexpected answer') if isinstance(data, dict) else 'unexpected answer')
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            return {'verdict': 'unknown', 'findings': [{'level': 'warn', 'tier': None, 'source': 'suspcheck',
+                                                        'text': f'suspcheck could not scan this recipe: {exc}'}]}
+    return {'verdict': data['verdict'],
+            'findings': [{k: f.get(k) for k in ('level', 'tier', 'source', 'text', 'where')} for f in data.get('findings', [])[:60]]}
+
+
+def suspcheck_gate(folder, base):
+    """The same gate paru and yay get: block, ask (on the terminal, if there is one) or one-time override. Raises to stop the build."""
+    exe = shutil.which('suspcheck')
+    if not exe:
+        print('suspcheck is not installed: this recipe was not checked for malware or sanctioned sources.', file=sys.stderr, flush=True)
+        return
+    run = subprocess.run([exe, 'check', str(folder)], env={**os.environ, 'PKGBASE': base}, check=False)
+    if run.returncode:
+        raise ReviewError(f'suspcheck stopped {base}; nothing was built')
 
 
 def repository(base):
@@ -222,6 +265,7 @@ def prepare(names=(), *, upgrade=False):
             raise ReviewError(f'AUR metadata and .SRCINFO disagree for {name}')
         keys = [k + suffix for k in ('depends', 'makedepends', 'checkdepends')
                 for suffix in ('', '_' + platform.machine())]
+        scan = suspcheck_scan(base, files)
         deps = sorted({v for k in keys for v in fields.get(k, [])})
         for dep in deps:
             depname = re.split(r'[<>=]', dep)[0]
@@ -238,7 +282,7 @@ def prepare(names=(), *, upgrade=False):
                 visit(depname)
         package = {'base': base, 'revision': revision, 'files': files,
                    'maintainer': row.get('Maintainer'), 'requested': name, 'names': [name],
-                   'dependencies': deps, 'previous': baseline(base)}
+                   'dependencies': deps, 'previous': baseline(base), 'suspcheck': scan}
         packages.append(package)
         by_base[base] = package
         visiting.remove(base)
@@ -247,6 +291,17 @@ def prepare(names=(), *, upgrade=False):
     for package in packages:
         package['explicit'] = [n for n in package['names'] if n in names]
     return Session({'schema': 1, 'packages': packages, 'official_dependencies': sorted(official)})
+
+
+def render_scan(scan):
+    if scan is None:
+        return ['suspcheck: not installed, so no malware, sanctions or maintainer-alert check was made.\n']
+    word = {'pass': 'nothing suspicious', 'ask': 'ASK FIRST', 'block': 'BLOCKED', 'unknown': 'unknown'}.get(scan['verdict'], scan['verdict'])
+    out = [f"suspcheck: {word}\n"]
+    for f in sorted(scan['findings'], key=lambda f: f.get('tier') != 'alert'):
+        label = 'ALERT' if f.get('tier') == 'alert' else (f.get('level') or 'note').upper()
+        out.append(f"  [{label}] {visible(str(f.get('text')))}\n")
+    return out
 
 
 def render(data):
@@ -265,6 +320,7 @@ def render(data):
             parts.append(f"MAINTAINER CHANGED: {visible(previous['maintainer'] or '(orphaned)')} -> {visible(now)}\n")
         else:
             parts.append('Maintainer unchanged since the last successful reviewed install.\n')
+        parts += render_scan(p.get('suspcheck'))
         if previous:
             parts.append(f"Previous reviewed revision: {previous['revision']}\n")
         old = previous['files'] if previous else {}
@@ -316,14 +372,9 @@ def build(path, approval):
     for p in data['packages']:
         with tempfile.TemporaryDirectory(prefix='uni-aur-build-') as folder:
             root = Path(folder)
-            for name, info in p['files'].items():
-                dest = PurePosixPath(name)
-                if dest.is_absolute() or '..' in dest.parts or '.git' in dest.parts:
-                    raise ReviewError('Invalid reviewed file path')
-                target = root / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(base64.b64decode(info['data'], validate=True))
-                target.chmod(0o755 if info['mode'] == '100755' else 0o644)
+            _write_files(root, p['files'])
+            # Reviewed bytes only reach makepkg through the suspcheck gate (paru and yay hooks never see this path).
+            suspcheck_gate(root, p['base'])
             print(f"Building reviewed {p['base']} at {p['revision']}", flush=True)
             # Never --syncdeps: makepkg cannot fetch an unreviewed AUR recipe.
             checked(['makepkg', '--cleanbuild', '--force', '--noconfirm'], cwd=folder, stream=True)
