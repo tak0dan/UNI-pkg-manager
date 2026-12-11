@@ -381,7 +381,47 @@ def save_baseline(package):
             os.unlink(tmp)
 
 
-def build(path, approval):
+CONFLICT_MARK = 'UNI-CONFLICT '
+
+
+def find_conflicts(archives, names):
+    """Files a built package would put where another installed package already has its file.
+    pacman only says so after it has tried; this looks first, so a person can choose before anything is changed."""
+    found = []
+    for archive in archives:
+        listing = command(['pacman', '-Qlpq', '--', archive], quiet=True)
+        for line in listing.stdout.decode('utf-8', 'replace').splitlines():
+            if not line or line.endswith('/'):
+                continue
+            path = '/' + line.lstrip('/')
+            if not os.path.lexists(path) or os.path.isdir(path) and not os.path.islink(path):
+                continue
+            owner = command(['pacman', '-Qoq', '--', path], quiet=True)
+            who = owner.stdout.decode('utf-8', 'replace').strip()
+            if owner.returncode == 0 and who and who not in names:
+                found.append({'path': path, 'owner': who})
+    return found
+
+
+def ask_conflict(conflicts, stdin=None):
+    """Offer the choices (a window of the store answers through the terminal; at a console the person types).
+    Returns 'overwrite', 'remove' or '' (cancel). End of input is a cancel."""
+    stdin = stdin or sys.stdin
+    owners = sorted({c['owner'] for c in conflicts})
+    print('\nThe new package would replace files that belong to another installed package:')
+    for c in conflicts[:30]:
+        print(f"  {c['path']}  (owned by {c['owner']})")
+    if len(conflicts) > 30:
+        print(f'  … and {len(conflicts) - 30} more')
+    print(CONFLICT_MARK + json.dumps({'conflicts': conflicts, 'owners': owners}), flush=True)
+    print('Choose: overwrite (replace those files), remove (uninstall ' + ', '.join(owners) +
+          ' first), or cancel [cancel]: ', end='', flush=True)
+    answer = stdin.readline().strip().lower()
+    print()
+    return answer if answer in ('overwrite', 'remove') else ''
+
+
+def build(path, approval, conflict="ask"):
     data = json.loads(Path(path).read_text())
     if not approval or digest(data) != approval:
         raise ReviewError('Approval missing or reviewed content changed; review again')
@@ -415,7 +455,17 @@ def build(path, approval):
                 raise ReviewError('Build did not produce local package archives')
             new_deps = [n for n in p['names'] if n not in p['explicit']
                         and command(['pacman', '-Qq', '--', n]).returncode != 0]
-            checked(['pkexec', 'pacman', '-U', '--noconfirm', '--', *archives], stream=True)
+            overwrite = []
+            conflicts = find_conflicts(archives, set(p['names']))
+            if conflicts:
+                choice = conflict if conflict in ('overwrite', 'remove') else (ask_conflict(conflicts) if conflict == 'ask' else '')
+                if not choice:
+                    raise ReviewError('The new package conflicts with files of another package; nothing was installed')
+                if choice == 'remove':
+                    checked(['pkexec', 'pacman', '-R', '--noconfirm', '--', *sorted({c['owner'] for c in conflicts})], stream=True)
+                else:
+                    overwrite = [a for c in conflicts for a in ('--overwrite', c['path'])]
+            checked(['pkexec', 'pacman', '-U', '--noconfirm', *overwrite, '--', *archives], stream=True)
             if new_deps:
                 checked(['pkexec', 'pacman', '-D', '--asdeps', '--', *new_deps], stream=True)
             save_baseline(p)
@@ -430,10 +480,12 @@ def main(argv=None):
     b = sub.add_parser('build')
     b.add_argument('manifest')
     b.add_argument('--approval', required=True)
+    b.add_argument('--conflict', choices=('ask', 'cancel', 'overwrite', 'remove'), default='ask',
+                   help='what to do when files belong to another package (default: ask)')
     args = parser.parse_args(argv)
     try:
         if args.action == 'build':
-            return build(args.manifest, args.approval)
+            return build(args.manifest, args.approval, args.conflict)
         session = prepare(getattr(args, 'names', []), upgrade=args.action == 'upgrade')
         try:
             print(session.text, flush=True)
