@@ -11,6 +11,7 @@ class BrewSetup(unittest.TestCase):
             with mock.patch("os.access", return_value=False):
                 r = ss.recipe("brew", which=lambda n: None if n == "brew" else "/usr/bin/" + n)
         self.assertFalse(r.manual)
+        self.assertIn("sudo -v &&", str(r.steps[0]))
         self.assertIn(ss.BREW_INSTALLER, r.steps[0].argv[-1] if hasattr(r.steps[0], "argv") else str(r.steps[0]))
 
     def test_missing_curl_is_manual(self):

@@ -266,9 +266,13 @@ def recipe(source: str, which=shutil.which) -> Setup:
                      [f"Runs the official Nix installer from {NIX_INSTALLER}."])
 
     if source == "brew" and sys.platform.startswith("linux"):
-        if which("curl") is None or which("git") is None:
-            return Setup(source, notes=["Homebrew needs curl and git first; install them, then enable it again."], manual=True)
-        script = f'NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL {BREW_INSTALLER})"'
+        missing = [t for t in ("curl", "git", "sudo") if which(t) is None]
+        if missing:
+            return Setup(source, notes=[f"Homebrew needs {', '.join(missing)} first; install {'it' if len(missing) == 1 else 'them'}, then enable it again."],
+                         manual=True)
+        # The installer refuses to start without sudo access it can use without asking (NONINTERACTIVE): so the password
+        # is asked here, once, and sudo remembers it for the installer that runs right after.
+        script = f'sudo -v && NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL {BREW_INSTALLER})"'
         return Setup(source, [Step(["sh", "-c", script], interactive=True)],
                      [f"Runs the official Homebrew installer from {BREW_INSTALLER}.",
                       "It asks for your password once. Afterwards add Homebrew to your shell as the installer says."])
