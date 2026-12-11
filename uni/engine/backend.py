@@ -43,6 +43,15 @@ def source_order(cfg: dict) -> tuple:
     if "hierarchy" not in cfg and cfg.get("order") in ORDERS and not WINDOWS:
         return tuple(detect.foreign_last(ORDERS[cfg["order"]], system.family() or system.native()))
     return prefs.hierarchy(cfg)
+
+
+def refresh_sources(cfg: dict) -> list:
+    """Rescan managers after setup and update the live source list."""
+    global SOURCES, DEFAULT_ORDER
+    new = prefs.refresh_sources(cfg)
+    SOURCES = prefs.ALL_SOURCES
+    DEFAULT_ORDER = SOURCES
+    return new
 VARIANT_SUFFIXES = index.SUFFIXES
 AUR_RPC = "https://aur.archlinux.org/rpc/v5"
 

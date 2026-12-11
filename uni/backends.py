@@ -677,7 +677,7 @@ class WingetBackend(Backend):
     binary = "winget"
     native = True
     needs_root = False
-    platforms = ("win32",)
+    platforms = ("win32", "linux", "darwin")
 
     source_name = "winget"  # winget's own repository; "msstore" is the Microsoft Store
 
@@ -736,7 +736,7 @@ class ChocoBackend(Backend):
     binary = "choco"
     native = True
     needs_root = False
-    platforms = ("win32",)
+    platforms = ("win32", "linux", "darwin")
 
     def query(self, name):
         _, out = run(["choco", "search", name, "--exact", "--limit-output"])
@@ -763,7 +763,7 @@ class ScoopBackend(Backend):
     binary = "scoop"
     native = False
     needs_root = False
-    platforms = ("win32",)
+    platforms = ("win32", "linux", "darwin")
 
     def _rows(self, term: str) -> list[Candidate]:
         _, out = run(["scoop", "search", term])

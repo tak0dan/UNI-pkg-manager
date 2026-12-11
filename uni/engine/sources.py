@@ -376,10 +376,18 @@ def default_sources() -> list:
 
         return [Winget(), Flathub()] if unib.FlatpakBackend().available() else [Winget()]
     base = system.native()
-    if base == "pkg":                                    # nothing else runs on Android's libc
-        return [Native(base)]
-    found = [Pacman(), Aur()] if base == "pacman" else [Native(base)] if base else []
+    available = set(system.available_sources())
+    found = [Pacman() if name == "pacman" else Native(name)
+             for name in system.NATIVE_SOURCES if name in available]
+    if "aur" in available:
+        found.append(Aur())
+    if "winget" in available:
+        found.append(Winget())
+    if base == "pkg":                                    # Termux databases are available; other native managers are not
+        return found
     # Flathub is indexed even before Flatpak is installed on Arch, as before; elsewhere only when it is there.
-    if base == "pacman" or shutil.which("flatpak"):
+    if base == "pacman" or "flatpak" in available:
         found.append(Flathub())
-    return found + [AppImage()]
+    if "appimage" in available:
+        found.append(AppImage())
+    return found

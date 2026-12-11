@@ -22,7 +22,7 @@ SUNSHINE_SITE = "https://tak0dan.github.io/sunshineos-site/"
 SUNSHINE_GITHUB = "https://github.com/tak0dan/SunshineOS"
 ALL_SOURCES = system.available_sources()   # what this computer can use: its base and the managers found on it
 # Every source there is. Saved settings may name any of them, so nothing is lost when a tool is missing for a while.
-KNOWN_SOURCES = ALL_SOURCES if WINDOWS else (*system.NATIVE_SOURCES, *detect.STORE_ORDER)
+KNOWN_SOURCES = tuple(dict.fromkeys((*detect.ORDER, "wine")))
 DEFAULT_RADIUS = 12
 FILE_ONLY = ("show_sunshine_ad",)       # only editing the configuration file changes these
 MAX_RADIUS = 24
@@ -99,17 +99,48 @@ def default(key):
 
 
 def adopt_new_sources(cfg: dict) -> list:
-    """After a package manager appeared (installed since the last start, or new in this version),
-    add it to the user's sources. What the user switched off stays off. Returns the new ones."""
+    """Append newly found managers to the hierarchy, but leave them switched off."""
     seen = cfg.get("seen_sources")
+    if not isinstance(seen, list):
+        prior = []
+        for key in ("hierarchy", "sources"):
+            value = cfg.get(key)
+            if isinstance(value, list):
+                prior.extend(s for s in value if isinstance(s, str))
+        seen = list(dict.fromkeys(prior))
+        if not seen:
+            cfg["seen_sources"] = list(ALL_SOURCES)
+            return []
+        cfg["seen_sources"] = seen
     if seen == list(ALL_SOURCES):
         return []
-    new = [s for s in ALL_SOURCES if isinstance(seen, list) and s not in seen]
-    for key in ("sources", "hierarchy"):
-        if isinstance(cfg.get(key), list):
-            cfg[key] = cfg[key] + [s for s in new if s not in cfg[key]]
+    new = [s for s in ALL_SOURCES if s not in seen]
+    if not isinstance(cfg.get("sources"), list):
+        cfg["sources"] = list(seen)
+    if not isinstance(cfg.get("hierarchy"), list):
+        cfg["hierarchy"] = list(seen)
+    cfg["hierarchy"] = cfg["hierarchy"] + [s for s in new if s not in cfg["hierarchy"]]
     cfg["seen_sources"] = list(ALL_SOURCES)
     return new
+
+
+def refresh_sources(cfg: dict) -> list:
+    """Rescan managers after setup; new ones join the hierarchy switched off."""
+    global ALL_SOURCES
+    previous = list(ALL_SOURCES)
+    found = tuple(system.available_sources())
+    if found == ALL_SOURCES:
+        return adopt_new_sources(cfg)
+    if not isinstance(cfg.get("sources"), list):
+        cfg["sources"] = previous
+    if not isinstance(cfg.get("hierarchy"), list):
+        cfg["hierarchy"] = previous
+    if "seen_sources" not in cfg:
+        cfg["seen_sources"] = previous
+    ALL_SOURCES = found
+    SETTINGS["sources"] = (list(found), _subset(KNOWN_SOURCES))
+    SETTINGS["hierarchy"] = (list(found), _subset(KNOWN_SOURCES))
+    return adopt_new_sources(cfg)
 
 
 def get(cfg: dict, key: str):
@@ -138,10 +169,8 @@ def hierarchy(cfg: dict) -> tuple:
     """Every source of this system in the user's order of preference."""
     chosen = get(cfg, "hierarchy") if "hierarchy" in cfg else []
     every = tuple(chosen) + tuple(s for s in ALL_SOURCES if s not in chosen)
-    if WINDOWS:
-        return every
-    # settings brought from another computer cannot put its manager above this one's
-    return tuple(detect.foreign_last(every, system.family() or system.native()))
+    # A mixed system may deliberately use managers from more than one distribution.
+    return every
 
 
 def reset(cfg: dict) -> None:

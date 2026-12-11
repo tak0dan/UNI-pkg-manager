@@ -76,16 +76,18 @@ class Hierarchy(unittest.TestCase):
     def test_appimage_has_no_update_section(self):
         self.assertEqual(update.sections({"appimage": backends.AppImageBackend()}, native="dnf"), [])
 
-    def test_the_store_refuses_a_foreign_change(self):  # the root helper would silently run the native manager
-        with self.assertRaises(ValueError):
-            actions.plan([actions.Change("apt", "htop", "htop")], helper="")
+    def test_the_store_routes_a_foreign_change_through_its_own_manager(self):
+        steps = actions.plan([actions.Change("apt", "htop", "htop")], helper="")
+        self.assertEqual(len(steps), 1)
+        self.assertEqual(steps[0].argv[0], "pkexec")
+        self.assertIn("apt", steps[0].argv)
 
     def test_store_order_is_native_first(self):
         self.assertEqual(system.linux_sources({"ID": "arch"}, has("pacman", "pacman-conf"))[:2], ("aur", "pacman"))
         both = backend.App("x", {"aur": "from-aur", "pacman": "from-repo"})
         self.assertEqual(both.pick(("aur", "pacman")), "from-repo")
         self.assertEqual(backend.App("y", {"aur": "from-aur"}).pick(("aur", "pacman")), "from-aur")
-        self.assertEqual(prefs.hierarchy({"hierarchy": ["apt", "flatpak"]})[-1], "apt")
+        self.assertEqual(prefs.hierarchy({"hierarchy": ["apt", "flatpak"]})[:2], ("apt", "flatpak"))
 
 
 class VoidAndTermux(unittest.TestCase):

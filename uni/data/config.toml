@@ -17,9 +17,9 @@ choco   = { enabled = false, priority = 7 }
 scoop   = { enabled = false, priority = 7 }
 appimage = { enabled = false, priority = 8 } # AppImageHub catalogue, installed to ~/Applications
 brew    = { enabled = false, priority = 9 }  # Homebrew (Linux, macOS)
-npm     = { enabled = true,  priority = 10 } # user-local JavaScript packages
-pnpm    = { enabled = true,  priority = 11 } # user-local JavaScript packages
-pip     = { enabled = true,  priority = 12 } # each package in its own virtual environment
+npm     = { enabled = false, priority = 10 } # user-local JavaScript packages
+pnpm    = { enabled = false, priority = 11 } # user-local JavaScript packages
+pip     = { enabled = false, priority = 12 } # each package in its own virtual environment
 
 [pins]
 # Prefer one source for a specific name, e.g. discord = "flatpak"

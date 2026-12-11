@@ -20,6 +20,7 @@ NATIVE_SOURCES = detect.NATIVE_SOURCES
 WINDOWS_SOURCES = ("winget", "msstore", "flatpak")
 AUR_HELPERS = ("paru", "yay")
 LANGUAGE_SOURCES = ("npm", "pnpm", "pip")
+OTHER_MANAGERS = ("winget", "choco", "scoop", "flatpak", "snap", "nix", "brew", *LANGUAGE_SOURCES)
 
 
 def _present(tool: str, which) -> bool:
@@ -59,26 +60,41 @@ def is_arch(os_release: dict | None = None) -> bool:
 
 
 def linux_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
-    """Sources to offer, in the default order: the native manager first, except that on Arch the AUR leads
-    (an AUR helper wraps pacman). AppImage and Windows programs (Wine) need no manager, but neither runs in Termux."""
+    """Offer every supported manager found on PATH, with this system's manager first.
+
+    Other native managers are kept at the end by the settings hierarchy; they can be useful on
+    deliberately mixed systems, but never silently outrank the manager this distribution owns.
+    """
     release = detect.read_os_release() if os_release is None else os_release
     base = native(release, which)
     if detect.is_termux(release):
-        return (base,) if base else ()
-    found = {"appimage", "wine"} | {name for name in ("flatpak", "snap", "brew", *LANGUAGE_SOURCES) if _present(name, which)}
+        return tuple(s for s in (base, *LANGUAGE_SOURCES) if s and _present(s, which))
+
+    found = {name for name in NATIVE_SOURCES if detect.tools_present(name, which)}
+    found.update(name for name in OTHER_MANAGERS if _present(name, which))
+    found.update(("appimage", "wine"))                 # virtual sources, available without a manager binary
     if base == "pacman":
-        found.add("aur")                               # the AUR can be searched without a helper
-    first = ("aur",) if base == "pacman" else ()
-    rest = tuple(s for s in detect.STORE_ORDER if s in found and s not in first)
-    return first + ((base,) if base else ()) + rest
+        found.add("aur")
+    first = (["aur"] if base == "pacman" and "aur" in found else []) + ([base] if base in found else [])
+    native_rest = [s for s in NATIVE_SOURCES if s in found and s not in first]
+    other = []
+    default_order = tuple(dict.fromkeys((*detect.STORE_ORDER, *detect.ORDER)))
+    for source in default_order:
+        if source in found and source not in first and source not in native_rest:
+            other.append(source)
+    if "wine" in found and "wine" not in other:
+        other.append("wine")
+    return tuple(first + other + native_rest)
 
 
 def available_sources(os_release: dict | None = None, which=shutil.which) -> tuple:
     if sys.platform == "win32":
         return (*WINDOWS_SOURCES, *(s for s in LANGUAGE_SOURCES if _present(s, which)))
     if sys.platform == "darwin":
-        # Homebrew is the host setup backend, while language managers use their native CLIs.
-        return tuple(s for s in ("brew", *LANGUAGE_SOURCES) if _present(s, which))
+        found = {s for s in NATIVE_SOURCES if detect.tools_present(s, which)}
+        found.update(s for s in ("brew", *LANGUAGE_SOURCES, "winget", "choco", "scoop", "nix") if _present(s, which))
+        return tuple(s for s in ("brew", *LANGUAGE_SOURCES, "winget", "choco", "scoop", "nix",
+                                 *NATIVE_SOURCES) if s in found)
     return linux_sources(os_release, which)
 
 

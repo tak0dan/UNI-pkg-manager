@@ -150,13 +150,18 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
     changes = list(latest.values())
     # The helper runs this system's manager whatever a change says, so a foreign one must not reach it.
     base = system.family() or system.native()
-    foreign = sorted({c.source for c in changes if detect.is_foreign(c.source, base)})
+    # These managers have explicit backends and commands; when their binaries are
+    # present, a deliberately mixed system can use them alongside its native manager.
+    foreign = sorted({c.source for c in changes if detect.is_foreign(c.source, base)
+                      and c.source not in unib.REGISTRY})
     if foreign:
         raise ValueError(f"{', '.join(foreign)} is not this system's package manager; use "
                          "`uni install --from SOURCE` in a terminal, which asks first.")
 
     # AUR packages are removed by pacman, so their removal joins the system step.
-    root = [c for c in changes if c.source in (*ROOT_SOURCES, "snap") or (c.source == "aur" and c.remove)]
+    host_native = base if base in ROOT_SOURCES else system.native()
+    root = [c for c in changes if c.source == host_native or c.source == "snap"
+            or (c.source == "aur" and c.remove)]
     request = {
         "remove": [c.ref for c in root if c.remove and c.source != "snap"],
         "install": [c.ref for c in root if not c.remove and c.source in ROOT_SOURCES],
@@ -170,6 +175,17 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
         cands = [unib.Candidate(c.source, c.ref)]
         made = backend.remove(cands, True) if c.remove else backend.install(cands, True)
         steps.append(Step(_title([c]), made[0].argv, [c], made[0].ok_codes))
+    for source, backend_type in (("choco", unib.ChocoBackend), ("scoop", unib.ScoopBackend)):
+        group = [c for c in changes if c.source == source]
+        if group:
+            backend = backend_type()
+            for removing in (True, False):
+                subset = [c for c in group if c.remove == removing]
+                if subset:
+                    candidates = [unib.Candidate(source, c.ref) for c in subset]
+                    made = backend.remove(candidates, True) if removing else backend.install(candidates, True)
+                    steps.extend(Step(_title([c]), step.argv, [c], step.ok_codes)
+                                 for c, step in zip(subset, made))
     pkg = [c for c in changes if c.source == "pkg"]
     for removing in (True, False):
         group = [c for c in pkg if c.remove == removing]
@@ -183,6 +199,24 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
         for number, argv in enumerate(commands):
             # With several plain commands, the changes count as done when the last one succeeds.
             steps.append(Step(_title(root), argv, root if number == len(commands) - 1 else []))
+
+    # A mixed distribution can intentionally use another native manager. Route that
+    # change through its own backend; never send it to the host manager helper.
+    foreign_native = [c for c in changes if c.source in ROOT_SOURCES and c.source != host_native]
+    for source in dict.fromkeys(c.source for c in foreign_native):
+        group = [c for c in foreign_native if c.source == source]
+        backend = unib.REGISTRY[source]()
+        for removing in (True, False):
+            subset = [c for c in group if c.remove == removing]
+            if not subset:
+                continue
+            candidates = [unib.Candidate(source, c.ref) for c in subset]
+            made = backend.remove(candidates, True) if removing else backend.install(candidates, True)
+            for step in made:
+                argv = step.argv
+                if step.root:
+                    argv = ["pkexec", *( ["env", "DEBIAN_FRONTEND=noninteractive"] if source == "apt" else []), *argv]
+                steps.append(Step(_title(subset) + f" ({source})", argv, subset, step.ok_codes))
 
     aur = [c for c in changes if c.source == "aur" and not c.remove]
     if aur:

@@ -14,7 +14,7 @@ ROUTABLE = tuple(s for s in SYNTAXES if s != "uni")
 MODES = ("translate", "route")
 
 # Off until the user switches them on; the order is detect.PRIORITY.
-_ON = frozenset({"native", "msstore", "flatpak", "npm", "pnpm", "pip"})  # msstore only exists on Windows
+_ON = frozenset({"native", "msstore", "flatpak"})  # msstore only exists on Windows
 DEFAULTS: dict = {
     "sources": {name: {"enabled": name in _ON, "priority": number} for name, number in PRIORITY.items()},
     "pins": {},

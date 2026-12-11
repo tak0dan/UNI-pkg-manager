@@ -14,8 +14,8 @@ from . import backends, bootstrap, detect
 from .engine import system
 from .backends import Step
 
-TOGGLES_LINUX = ("flatpak", "snap", "aur", "nix", "appimage", "brew")
-TOGGLES_WINDOWS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap")
+TOGGLES_LINUX = ("flatpak", "snap", "aur", "nix", "appimage", "brew", "npm", "pnpm", "pip")
+TOGGLES_WINDOWS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap", "npm", "pnpm", "pip")
 
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 
@@ -37,6 +37,14 @@ INSTALLERS = {
 }
 # Managers uni has no backend for, usable on a system it does not know.
 OTHER_INSTALLERS = {"apk": ["apk", "add"], "eopkg": ["eopkg", "install"], "emerge": ["emerge", "--ask"]}
+LANGUAGE_PACKAGES = {
+    "pacman": {"npm": "npm", "pnpm": "pnpm", "pip": "python-pip"},
+    "apt": {"npm": "npm", "pnpm": "pnpm", "pip": "python3-pip"},
+    "dnf": {"npm": "npm", "pnpm": "pnpm", "pip": "python3-pip"},
+    "zypper": {"npm": "npm", "pnpm": "pnpm", "pip": "python3-pip"},
+    "xbps": {"npm": "npm", "pnpm": "pnpm", "pip": "python3-pip"},
+    "pkg": {"npm": "nodejs-lts", "pnpm": "nodejs-lts", "pip": "python-pip"},
+}
 
 
 @dataclass
@@ -75,6 +83,9 @@ def installed(source: str, which=shutil.which) -> bool:
         return which("wsl") is not None and backends.run(["wsl", "-e", "which", source], timeout=20)[0] == 0
     if source == "aur":
         return _native(which) == "pacman" and any(which(h) for h in ("paru", "yay"))
+    if source == "pip":
+        import importlib.util
+        return which("pip") is not None or importlib.util.find_spec("pip") is not None
     return which(source) is not None
 
 
@@ -157,6 +168,37 @@ def recipe(source: str, which=shutil.which) -> Setup:
         if source == "flatpak" and sys.platform != "win32":
             steps = [Step(["flatpak", "remote-add", "--if-not-exists", "flathub", FLATHUB_REPO], root=True)]
         return Setup(source, steps, [f"{source} is already installed."])
+
+    if source in system.LANGUAGE_SOURCES:
+        if source == "pnpm" and which("npm"):
+            return Setup(source, [Step(["npm", "install", "--global", "pnpm"], interactive=True)],
+                         ["Installs pnpm for your user through npm."])
+        if sys.platform == "win32":
+            if which("winget") is None:
+                return Setup(source, notes=[f"Install winget before setting up {source}."], manual=True)
+            package = "OpenJS.NodeJS.LTS" if source in ("npm", "pnpm") else "Python.Python.3.12"
+            steps = [Step(["winget", "install", "--id", package, "--exact", "--accept-package-agreements",
+                           "--accept-source-agreements"], interactive=True)]
+            if source == "pnpm":
+                steps.append(Step(["npm", "install", "--global", "pnpm"], interactive=True))
+            return Setup(source, steps, [f"Installs {source} using winget."])
+        if sys.platform == "darwin":
+            if not which("brew"):
+                return Setup(source, notes=[f"Install Homebrew before setting up {source}."], manual=True)
+            package = "node" if source in ("npm", "pnpm") else "python"
+            steps = [Step(["brew", "install", package], interactive=True)]
+            if source == "pnpm":
+                steps.append(Step(["npm", "install", "--global", "pnpm"], interactive=True))
+            return Setup(source, steps, [f"Installs {source} through Homebrew."])
+        native = _native(which)
+        package = LANGUAGE_PACKAGES.get(native, {}).get(source)
+        install = _installer(which)
+        if package and install:
+            steps = [Step([*install, package], root=True, interactive=True)]
+            if source == "pnpm" and package == "nodejs-lts":
+                steps.append(Step(["npm", "install", "--global", "pnpm"], interactive=True))
+            return Setup(source, steps, [f"Installs {source} through this system's {native} manager."])
+        return Setup(source, notes=[f"No supported installer was found for {source} on this system."], manual=True)
 
     if sys.platform == "win32":
         if source in ("flatpak", "snap"):

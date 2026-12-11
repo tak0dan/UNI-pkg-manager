@@ -61,7 +61,8 @@ class Detection(unittest.TestCase):
     def test_a_newly_installed_manager_joins_the_users_sources(self):
         cfg = {"sources": ["appimage"], "hierarchy": ["appimage"], "seen_sources": [s for s in prefs.ALL_SOURCES if s != "wine"]}
         self.assertEqual(prefs.adopt_new_sources(cfg), ["wine"])
-        self.assertEqual(cfg["sources"], ["appimage", "wine"])
+        self.assertEqual(cfg["sources"], ["appimage"])
+        self.assertEqual(cfg["hierarchy"], ["appimage", "wine"])
 
 
 class NativeParsing(unittest.TestCase):
