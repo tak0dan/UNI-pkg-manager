@@ -25,6 +25,8 @@ MSSTORE_PINNING = "0x8a15005e"
 WINGET_NO_PACKAGE = (0x8A150014, 0x8A150014 - (1 << 32))      # Windows reports the code signed or unsigned
 APPINSTALLER_POLICY = r"HKLM\SOFTWARE\Policies\Microsoft\Windows\AppInstaller"
 NIX_INSTALLER = "https://nixos.org/nix/install"
+BREW_INSTALLER = "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
+BREW_PATHS = ("/home/linuxbrew/.linuxbrew/bin/brew", "~/.linuxbrew/bin/brew")   # Homebrew on Linux is not on PATH until the shell is set up
 
 # How each native manager installs a tool.
 INSTALLERS = {
@@ -86,6 +88,9 @@ def installed(source: str, which=shutil.which) -> bool:
     if source == "pip":
         import importlib.util
         return which("pip") is not None or importlib.util.find_spec("pip") is not None
+    if source == "brew" and which("brew") is None:
+        import os
+        return any(os.access(os.path.expanduser(p), os.X_OK) for p in BREW_PATHS)
     return which(source) is not None
 
 
@@ -251,6 +256,13 @@ def recipe(source: str, which=shutil.which) -> Setup:
         return Setup(source, [Step(["sh", "-c", script], interactive=True)],
                      [f"Runs the official Nix installer from {NIX_INSTALLER}."])
 
+    if source == "brew" and sys.platform.startswith("linux"):
+        if which("curl") is None or which("git") is None:
+            return Setup(source, notes=["Homebrew needs curl and git first; install them, then enable it again."], manual=True)
+        script = f'NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL {BREW_INSTALLER})"'
+        return Setup(source, [Step(["sh", "-c", script], interactive=True)],
+                     [f"Runs the official Homebrew installer from {BREW_INSTALLER}.",
+                      "It asks for your password once. Afterwards add Homebrew to your shell as the installer says."])
     if source == "brew":
         return Setup(source, notes=["Install Homebrew with the steps on https://brew.sh, then enable it again."],
                      manual=True)

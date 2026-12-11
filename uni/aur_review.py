@@ -84,7 +84,13 @@ def _write_files(root, files):
             raise ReviewError('Invalid reviewed file path')
         target = Path(root) / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(base64.b64decode(info['data'], validate=True))
+        raw = base64.b64decode(info['data'], validate=True)
+        if info['mode'] == '120000':   # re-checked here: only a link that stays inside the recipe is ever created
+            if not _link_stays_inside(name, raw):
+                raise ReviewError('Invalid reviewed file path')
+            target.symlink_to(raw.decode('utf-8'))
+            continue
+        target.write_bytes(raw)
         target.chmod(0o755 if info['mode'] == '100755' else 0o644)
 
 
@@ -156,6 +162,22 @@ def baseline(base):
     return data
 
 
+def _link_stays_inside(name, raw):
+    """A symbolic link of the recipe is accepted only if its relative target stays inside the recipe folder."""
+    try:
+        target = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        return False
+    if not target or target.startswith('/') or any(unicodedata.category(c)[0] == 'C' for c in target):
+        return False
+    depth = len(PurePosixPath(name).parts) - 1
+    for part in PurePosixPath(target).parts:
+        depth += -1 if part == '..' else (0 if part == '.' else 1)
+        if depth < 0:
+            return False
+    return True
+
+
 def fetch_recipe(base):
     with tempfile.TemporaryDirectory(prefix='uni-aur-fetch-') as tmp:
         repo = str(Path(tmp) / 'repo')
@@ -172,7 +194,7 @@ def fetch_recipe(base):
             mode, kind, oid = header.decode().split()
             name = rawname.decode('utf-8')
             path = PurePosixPath(name)
-            if (mode not in ('100644', '100755') or kind != 'blob' or path.is_absolute()
+            if (mode not in ('100644', '100755', '120000') or kind != 'blob' or path.is_absolute()
                     or '..' in path.parts or '.git' in path.parts
                     or any(unicodedata.category(c)[0] == 'C' for c in name)):
                 raise ReviewError(f'Unsupported build file (symlink/submodule/path): {name!r}')
@@ -181,6 +203,9 @@ def fetch_recipe(base):
             if size > MAX_BYTES or len(files) >= 500:
                 raise ReviewError('Recipe is too large to review safely')
             raw = git('cat-file', 'blob', oid)
+            if mode == '120000':   # a link is only reviewable when it stays inside the recipe (licence files are often links)
+                if not _link_stays_inside(name, raw) or path.name in ('PKGBUILD', '.SRCINFO') or path.suffix == '.install':
+                    raise ReviewError(f'Unsupported build file (symlink/submodule/path): {name!r}')
             files[name] = {'mode': mode, 'data': base64.b64encode(raw).decode()}
         if 'PKGBUILD' not in files or '.SRCINFO' not in files:
             raise ReviewError(f'{base} lacks PKGBUILD or .SRCINFO')

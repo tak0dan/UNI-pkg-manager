@@ -245,6 +245,22 @@ class ReviewSession(unittest.TestCase):
         with self.assertRaises(self.R.ReviewError):
             self.prepare()
 
+    def test_symlink_inside_recipe_is_reviewable(self):
+        (self.repo / 'LICENSES').mkdir()
+        (self.repo / 'LICENSES' / 'real.txt').write_text('licence\n')
+        (self.repo / 'LICENSES' / '0BSD.txt').symlink_to('real.txt')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'licence link')
+        self.prepare()
+
+    def test_symlink_leaving_recipe_is_refused(self):
+        (self.repo / 'LICENSES').mkdir()
+        (self.repo / 'LICENSES' / 'x.txt').symlink_to('../../outside')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'escaping link')
+        with self.assertRaises(self.R.ReviewError):
+            self.prepare()
+
     def test_cli_eof_and_no_decline_without_build(self):
         for answer in ('', 'no\n', 'y\n', '\n'):
             with mock.patch('sys.stdin', io.StringIO(answer)), mock.patch('sys.stdout', io.StringIO()):
