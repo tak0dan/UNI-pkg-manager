@@ -164,7 +164,7 @@ def command(source: str, operation: str, name: str) -> list[str]:
     if source == "pnpm":
         root = str(_data_dir() / "pnpm")
         return ["pnpm", "add" if operation == "install" else "remove", "--global", "--global-dir", root + "/global",
-                "--global-bin-dir", root + "/bin", name]
+                name]
     if source == "pip":
         return [sys.executable, "-m", "uni.langpkg", operation, name]
     raise ValueError(f"unsupported language package source: {source}")

@@ -31,7 +31,8 @@ POLICY = "/usr/share/polkit-1/actions/io.github.tak0dan.uni.packages.policy"
 
 def module(name: str) -> list:
     """The command that runs an engine tool as its own process."""
-    return [python(), "-m", f"uni.engine.{name}"]
+    package = "uni" if name == "langpkg" else "uni.engine"
+    return [python(), "-m", f"{package}.{name}"]
 
 
 UNI_SOURCES = (*system.NATIVE_SOURCES, "aur", "flatpak", "snap")
@@ -272,8 +273,7 @@ def _language_updates() -> list[Step]:
     if shutil.which("pnpm"):
         from ..langpkg import _data_dir
         root = str(_data_dir() / "pnpm")
-        steps.append(Step("Updating pnpm user packages", ["pnpm", "update", "--global", "--global-dir", root + "/global",
-                                                           "--global-bin-dir", root + "/bin"]))
+        steps.append(Step("Updating pnpm user packages", ["pnpm", "update", "--global", "--global-dir", root + "/global"]))
     if shutil.which("pip"):
         steps.append(Step("Updating isolated pip environments", [*module("langpkg"), "update"]))
     else:

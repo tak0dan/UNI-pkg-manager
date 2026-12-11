@@ -51,7 +51,8 @@ class Commands(unittest.TestCase):
             pnpm = langpkg.command("pnpm", "remove", "chalk")
         self.assertIn("--prefix", npm)
         self.assertIn("/user/data/uni/language-packages/npm", npm)
-        self.assertIn("--global-bin-dir", pnpm)
+        self.assertIn("--global-dir", pnpm)
+        self.assertNotIn("--global-bin-dir", pnpm)
         self.assertEqual(langpkg.command("pip", "install", "requests")[-3:], ["uni.langpkg", "install", "requests"])
 
     def test_invalid_names_cannot_become_arguments(self):
