@@ -31,16 +31,21 @@ class Detection(unittest.TestCase):
 
     def test_debians_pacman_game_is_not_a_package_manager(self):
         tools = has("pacman", "apt-get", "apt-cache", "dpkg-query", "flatpak")
-        found = system.linux_sources(DEBIAN, tools)
+        # Homebrew is also detected outside PATH on Linux; keep this fake
+        # machine independent of the hosted runner's /home/linuxbrew tree.
+        with mock.patch.object(system.os, "access", return_value=False):
+            found = system.linux_sources(DEBIAN, tools)
         self.assertEqual(found, ("apt", "flatpak", "appimage", "wine"))
 
     def test_only_tools_that_are_there_are_offered(self):
-        self.assertEqual(system.linux_sources(ARCH, has("pacman", "pacman-conf")), ("aur", "pacman", "appimage", "wine"))
-        self.assertEqual(system.linux_sources(FEDORA, has("dnf", "rpm", "snap")), ("dnf", "appimage", "snap", "wine"))
+        with mock.patch.object(system.os, "access", return_value=False):
+            self.assertEqual(system.linux_sources(ARCH, has("pacman", "pacman-conf")), ("aur", "pacman", "appimage", "wine"))
+            self.assertEqual(system.linux_sources(FEDORA, has("dnf", "rpm", "snap")), ("dnf", "appimage", "snap", "wine"))
 
     def test_language_managers_are_offered_only_when_present(self):
-        self.assertEqual(system.linux_sources(DEBIAN, has("npm", "pip")),
-                         ("appimage", "wine", "npm", "pip"))
+        with mock.patch.object(system.os, "access", return_value=False):
+            self.assertEqual(system.linux_sources(DEBIAN, has("npm", "pip")),
+                             ("appimage", "wine", "npm", "pip"))
 
     def test_windows_and_macos_offer_native_language_tools(self):
         with mock.patch.object(system.sys, "platform", "win32"):
