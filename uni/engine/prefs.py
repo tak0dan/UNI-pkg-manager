@@ -86,6 +86,7 @@ SETTINGS = {
     "term_height": (300, _int_between(150, 2000)),
     "remember_auth": (True, _bool),
     "fetch_icons": (True, _bool),
+    "style_icons": (True, _bool),
     "msstore_search": (True, _bool),
     "check_updates": (True, _bool),
     "layout": ("modern", _theme_id),               # any front end's layout name

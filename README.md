@@ -2,8 +2,8 @@
 
 A unified wrapper around native package managers and extra sources.
 
-## New in 0.8.2
-- Running `uni` or its system alias `sunstore` without arguments shows argparse's missing-operation usage. Press Enter to open the terminal store or any other key to dismiss the message; `uni cli` and `sunstore cli` open it directly.
+## New in 0.8.8
+- Running `uni` or its `sunstore` alias without arguments opens the terminal store directly. `uni cli`, `uni tui`, `sunstore cli`, and `sunstore tui` do the same.
 - AUR installs and upgrades skip the PKGBUILD review pager in the Store flow. The `paru` and `yay` command options remain available when running UNI directly.
 - AUR package install commands, including Store updates, use the same review behavior.
 - UNI builds AUR recipes itself (reviewed bytes straight to `makepkg`), so the paru/yay hooks of suspcheck never see them. When `suspcheck` is installed UNI runs it twice: the scan result is part of the review text (maintainer alerts first), and the same gate paru and yay get runs before `makepkg`: block stops the build, ask uses the terminal (nobody to ask in the Store window means the build is not made), and a sanctions-list hit needs the sudo password.
@@ -15,9 +15,8 @@ uni --as apt install discord  # apt syntax, resolved through your hierarchy
 uni --as flatpak install com.discordapp.Discord --dry-run
 ```
 
-Run `uni` or its system alias `sunstore` with no arguments to see the required-operation usage. Press
-Enter to open the terminal store, or any other key to dismiss the message and return to your shell.
-Use `uni cli` or `sunstore cli` to open the terminal store directly.
+Run `uni` or its alias `sunstore` with no arguments to open the terminal store directly. You can
+also use `uni cli`, `uni tui`, `sunstore cli`, or `sunstore tui`.
 
 Design notes: [UNI_DESIGN.md](UNI_DESIGN.md).
 
@@ -42,10 +41,10 @@ UNI is the engine: a library and a command line. [Sunshine Store](https://github
 is the front end on top of it, as a window and in the terminal.
 
 ```
-uni                                    # usage prompt; Enter opens the terminal store
-sunstore                               # the same command through its system alias
+uni                                    # open the terminal store
+sunstore                               # the exact same command through its alias
 uni cli                                # open the terminal store directly
-sunstore cli                           # same direct launch through the alias
+sunstore cli                           # the same direct launch through the alias
 uni cli install htop                   # the same as: uni install htop   (also: uni-cli)
 uni store                              # Sunshine Store in the terminal, when it is installed
 uni catalog refresh | status | search krita

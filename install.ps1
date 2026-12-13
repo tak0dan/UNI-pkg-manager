@@ -706,10 +706,11 @@
         $undo = Switch-Environment
         try {
             [void][IO.Directory]::CreateDirectory($bin)
-            foreach ($name in 'uni', 'sunstore', 'uni-cli') {
+            foreach ($name in 'uni', 'uni-cli') {
                 if (-not (Test-Path -LiteralPath (Join-Path $venv "Scripts\$name.exe"))) { continue }    # releases up to 0.5 have no uni-cli
                 Write-Shim (Join-Path $bin "$name.cmd") "@echo off`r`n`"%~dp0..\venv\Scripts\$name.exe`" %*`r`n"
             }
+            Write-Shim (Join-Path $bin 'sunstore.cmd') "@call `"%~dp0uni.cmd`" %*`r`n"
             $check = Invoke-Native (Join-Path $venv 'Scripts\python.exe') @('-I', '-c', 'import uni.cli')
             if ($check.Code -ne 0) { throw "The installation does not work from ${venv}: $($check.Lines -join [Environment]::NewLine)" }
         } catch {

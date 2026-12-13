@@ -172,7 +172,7 @@ sys.exit(not key(sys.argv[1]) > key(sys.argv[2]))' "$old" "$new"; then
         done
     fi
     ln -sf "$venv/bin/uni" "$bin/uni"
-    ln -sf "$venv/bin/sunstore" "$bin/sunstore"
+    ln -sf "$bin/uni" "$bin/sunstore"
     [ ! -x "$venv/bin/uni-cli" ] || ln -sf "$venv/bin/uni-cli" "$bin/uni-cli"     # releases up to 0.5 have no uni-cli
     # a restrictive umask or a default ACL (or a run through sudo) must not leave files their user cannot read
     chmod -R a+rX "$venv/."
