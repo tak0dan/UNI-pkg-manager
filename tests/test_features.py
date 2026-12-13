@@ -128,7 +128,7 @@ class Themes(Tmp):
 
     def test_every_world(self):
         self.assertEqual({w["skin"] for w in themes_extra.WORLDS},
-                         {"cyberpunk", "witcher", "hob", "it-takes-two", "plast", "linkin-park", "arch", "sunshine-os",
+                         {"cyberpunk", "witcher", "hob", "new-world", "it-takes-two", "plast", "linkin-park", "arch", "sunshine-os",
                           "endeavouros", "minecraft", "valheim", "outward", "abstract-flower", "space-nebula", "desert",
                           "desert-duality", "lofi-kohana"})
         for world in themes_extra.WORLDS:

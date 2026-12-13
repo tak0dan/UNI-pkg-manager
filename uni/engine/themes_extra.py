@@ -27,6 +27,8 @@ WORLDS = [
       "The Witcher 3: Wolf School medallion, silver sword, potions and a monster-hunter's journal. Unofficial fan styling."),
     W("hob", "Hob: The Old World", "#0f2a2c", "#17393a", "#ffad5c", "#eaf4e2", "#2f9c88", 18,
       "Hob: the Old World, its ancient machinery, green wilds and glowing energy. Unofficial fan styling."),
+    W("new-world", "New World: Aeternum", "#10130d", "#1a1d15", "#d8b86e", "#ebe7d7", "#79945a", 4,
+      "New World: Aeternum, overgrown ruins, deep forest, weathered stone and warm expedition brass. Unofficial fan styling."),
     W("it-takes-two", "It Takes Two", "#120e0e", "#1b1717", "#f18562", "#d2b2a8", "#ad403f", 16,
       "It Takes Two: Cody's hammer, May's nails, the toolbox and handmade co-op worlds. Unofficial fan styling."),
     W("plast", "Scout Camp", "#10241b", "#193226", "#f5cf47", "#eef3e2", "#4f8a5b", 10, "Inspired by Plast, the Ukrainian scouts"),
