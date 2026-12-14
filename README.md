@@ -38,7 +38,7 @@ Everything an app store does lives here, in `uni.engine`, with no window needed:
 | Command line | `uni`, `sunstore`, `uni cli ...`, `uni-cli ...` |
 
 UNI is the engine: a library and a command line. [Sunshine Store](https://github.com/tak0dan/sunshine-store)
-is the front end on top of it, as a window and in the terminal.
+is the graphical front end and unified app-management interface used across SunshineOS's selectable Suns. UNI also works independently on supported Linux distributions and Windows.
 
 ```
 uni                                    # open the terminal store
