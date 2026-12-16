@@ -1,8 +1,9 @@
-## Open as of 2026-12-11 (from the ISO 1.15 test run; verify each item before changing anything)
-- [ ] UNI 0.8.4 was released from the laptop; check that the AUR package, the GitHub tag and packaging/ agree, and that the Sunshine repo copy (uni-pkg-git) follows it. GitHub and Sunshine packaging agree; the AUR/`uni-pkg-git` half remains outside the two-repository scope.
-- [x] suspcheck gate before makepkg is in (841976b): add tests for block, ask, override, offline, and for yay/paru not installed.
-- [x] install.ps1 untested on Windows.
-- [x] UNI 0.8.4 release metadata matches the Sunshine Store packaging and GitHub release.
+## Release status checked 2026-12-16
+- [x] UNI 0.8.8 is published as GitHub release `v0.8.8`.
+- [x] AUR `uni-pkg-git` is current at `0.8.8.r79.gc38a50e`.
+- [x] Sunshine repository release `repo-2026d` contains `uni-pkg-git` 0.8.8 and the matching Store package.
+- [x] The 0.8.8 release notes and README document the terminal-store aliases and AUR review behavior.
+- [ ] Run the Windows installer and Microsoft Store backend in a real Windows 11 VM. Fakeworld/headless coverage does not verify winget source agreements, app registration, or real Store install/remove behavior.
 
 ## Owner request 2026-12-11: adaptation engine and Microsoft Store detection (do in this order)
 Context: Sunshine Store runs on almost all Linux distributions, Windows and macOS with ONE execution core (UNI) and per-system adaptation. UNI already has backends, a hierarchy, bootstrap recipes (`sources_setup`, `bootstrap`) and an msstore backend. First read what exists, then close the gaps below; do not rewrite what works.
@@ -24,4 +25,4 @@ Do NOT build capability scores, state machines, journals/databases, ownership mo
 Tests: a fake world where a step "succeeds" but the double-check fails (run stops, undo script exists and, executed in the fake world, restores the starting state); undo script content derived from observed values; optional vs required skip wording.
 Bootstrap detail kept from the discussion: on Arch build yay/paru as an unprivileged user with makepkg and install the resulting package with pacman (never copy a binary to /usr/bin), then verify; on Windows repair App Installer via the supported route (Add-AppxPackage -RegisterByFamilyName) before trying another provider; npm/pnpm global vs project and pip only into a chosen virtual environment (never the system interpreter) stay as they are; structured argv only, no shell strings.
 
-When done: tick items here, write `docs/ADAPTATION.md` (what exists, what was added, what is left), commit and push as tak0dan (no AI attribution, no AUR push without the owner), and report what you could not verify.
+When done: tick items here, write `docs/ADAPTATION.md` (what exists, what was added, what is left), commit and push as tak0dan, and report what could not be verified. The owner has authorized the 0.8.8 AUR publication recorded above.
