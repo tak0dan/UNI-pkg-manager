@@ -22,6 +22,8 @@ from .render import (emit_json, format_entry, make_trace, read_log, record, sear
                      write_transaction)
 from .repology import Repology
 from .transaction import UnsafeCommand, execute
+from .transaction import MAX_ATTEMPTS, provider_of
+from .checked import Run, executable_present
 
 USAGE = """usage:
   uni install NAME...   uni remove NAME...   uni search TERM...
@@ -172,8 +174,11 @@ def _run_bootstrap(target: str, cfg: dict, yes: bool, present: set[str], dry_run
     # Each command is its own decision: a declined one stops here, and a failed one may be
     # followed by its fallback, which is asked about separately.
     quiet_cfg = {**cfg, "safety": {**cfg["safety"], "snapper": False}}
+    run = Run()
     for step in recipe.steps:
-        for attempt in [step, *step.fallback]:
+        for attempt in [step, *step.fallback][:MAX_ATTEMPTS]:
+            if provider_of(attempt) in run.broken_providers:
+                continue
             command = " ".join(attempt.argv)
             if not yes and not _ask(f"Run this command? [y/N]\n  $ {command}\n> "):
                 print(f"not run: {target} was not installed")
@@ -182,16 +187,24 @@ def _run_bootstrap(target: str, cfg: dict, yes: bool, present: set[str], dry_run
                 return EXIT_REFUSED
             # The attempt runs alone: its own fallback would otherwise run without a confirmation.
             alone = dataclasses.replace(attempt, fallback=[])
-            rc = execute([alone], quiet_cfg, dry_run=False, label=f"bootstrap {target}")
+            rc = execute([alone], quiet_cfg, dry_run=False, label=f"bootstrap {target}", run=run)
             if rc == 0:
                 break
             warn(f"command failed (exit {rc})")
+            if run.integrity:
+                warn("a signature or checksum check failed; no other way is tried")
+                rc = EXIT_ERROR
+                break
         else:
+            rc = EXIT_ERROR
+        for line in run.summary(rc):
+            print(line)
+        if rc:
             record({"type": "transaction", "op": "bootstrap", "syntax": "uni", "resolved": [target], "rc": 1})
             warn(f"could not install {target}")
             return EXIT_ERROR
     record({"type": "transaction", "op": "bootstrap", "syntax": "uni", "resolved": [target], "rc": 0})
-    if not shutil.which(target):
+    if not executable_present(target):
         warn(f"{target} is still not found on PATH; open a new terminal and run uni again")
         return EXIT_ERROR
     print(f"{target} installed")
@@ -243,7 +256,7 @@ def _run_passthrough(p: Passthrough, ctx: resolver.Context, cfg: dict) -> int:
     if p.read_only:  # queries change nothing, so no snapshot is taken
         run_cfg = {**cfg, "safety": {**cfg["safety"], "snapper": False}}
     try:
-        rc = execute([step], run_cfg, dry_run=p.dry_run, label=" ".join(p.argv))
+        rc = execute([step], run_cfg, dry_run=p.dry_run, label=" ".join(p.argv), run=False if p.read_only else None)
     except UnsafeCommand as exc:
         warn(str(exc))
         return EXIT_REFUSED

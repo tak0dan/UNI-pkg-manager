@@ -10,7 +10,7 @@ import shutil
 import sys
 from dataclasses import dataclass, field
 
-from . import backends, bootstrap, detect
+from . import backends, bootstrap, detect, msstore
 from .engine import system
 from .backends import Step
 
@@ -20,10 +20,10 @@ TOGGLES_WINDOWS = ("winget", "msstore", "choco", "scoop", "flatpak", "snap", "np
 
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 
-# winget checks the Microsoft Store's certificate against fixed values. A network that inspects TLS
-# (schools, companies, some antivirus) replaces it, and every msstore request fails with this code.
-MSSTORE_PINNING = "0x8a15005e"
-WINGET_NO_PACKAGE = (0x8A150014, 0x8A150014 - (1 << 32))      # Windows reports the code signed or unsigned
+MSSTORE_PINNING = msstore.PINNING
+PINNING_WARNING = ("this weakens security: winget will accept a certificate for the Microsoft Store that does not match "
+                   "Microsoft's own, such as the one an inspecting network or antivirus presents. It applies to the "
+                   "whole computer until the policy value is removed (the undo script does that).")
 APPINSTALLER_POLICY = r"HKLM\SOFTWARE\Policies\Microsoft\Windows\AppInstaller"
 NIX_INSTALLER = "https://nixos.org/nix/install"
 BREW_INSTALLER = "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
@@ -85,7 +85,10 @@ def installed(source: str, which=shutil.which) -> bool:
     if source == "appimage":
         return sys.platform != "win32"
     if source == "msstore":
-        return sys.platform == "win32" and which("winget") is not None
+        real = None if which is shutil.which else which
+        return msstore.detect_msstore(real).ok
+    if source == "winget" and sys.platform == "win32" and which is shutil.which:
+        return msstore.winget_path() is not None
     if sys.platform == "win32" and source in ("flatpak", "snap"):
         return which("wsl") is not None and backends.run(["wsl", "-e", "which", source], timeout=20)[0] == 0
     if source == "aur":
@@ -99,21 +102,25 @@ def installed(source: str, which=shutil.which) -> bool:
     return which(source) is not None
 
 
+def describe(source: str, cfg: dict) -> list[str]:
+    """One source for the sources pages: on or off, whether it works, and why not."""
+    on = "on " if cfg["sources"].get(source, {}).get("enabled") else "off"
+    if source == "msstore" and sys.platform == "win32":
+        status = msstore.detect_msstore(fresh=True)
+        lines = [f"  {source:<8} {on}  {status.reason}"]
+        return lines if status.ok else [*lines, f"               fix: {status.fix}"]
+    return [f"  {source:<8} {on}  {'installed' if installed(source) else 'not installed'}"]
+
+
 def msstore_problem(which=shutil.which) -> str:
     """Why the Microsoft Store cannot be reached through winget: "" when it can, "no-winget",
-    "pinning" (see MSSTORE_PINNING) or the error winget printed."""
+    "pinning" (see MSSTORE_PINNING), another status of msstore.py or the line winget printed."""
     if sys.platform != "win32":
         return "not-windows"
-    if which("winget") is None:
-        return "no-winget"
-    rc, out = backends.run(["winget", "search", "--id", "9WZDNCRFJ3TJ", "--source", "msstore",
-                            "--accept-source-agreements", "--disable-interactivity"], timeout=90)
-    if MSSTORE_PINNING in out.lower():
-        return "pinning"
-    if rc == 0 or rc in WINGET_NO_PACKAGE:
+    status = msstore.detect_msstore(None if which is shutil.which else which, fresh=True)
+    if status.ok:
         return ""
-    lines = [line.split("\r")[-1].strip() for line in out.splitlines()]
-    return next((line for line in reversed(lines) if line and set(line) - set("-\\|/ ")), f"winget exited with {rc}")
+    return status.evidence if status.code in ("error", "network") else status.code
 
 
 def _msstore_recipe(which) -> Setup:
@@ -122,15 +129,23 @@ def _msstore_recipe(which) -> Setup:
         plan = bootstrap.recipe("winget", {m for m in bootstrap.WINDOWS_TARGETS if which(m)})
         return Setup("msstore", plan.steps, ["The Microsoft Store is reached through winget, which is missing here.",
                                              *plan.description], plan.manual)
+    if problem == "app-missing":
+        return Setup("msstore", [], [*msstore.WHY["app-missing"]], manual=True)
+    update = Step(["winget", "source", "update", "--name", "msstore", "--disable-interactivity"],
+                  label="winget source update")
     if problem == "pinning":
-        return Setup("msstore", [
-            bootstrap.elevated(["reg", "add", APPINSTALLER_POLICY, "/v", "EnableBypassCertificatePinningForMicrosoftStore",
-                                "/t", "REG_DWORD", "/d", "1", "/f"], "Let winget reach the Microsoft Store on this network"),
-            Step(["winget", "source", "update", "--name", "msstore"], label="winget source update"),
-        ], ["The Microsoft Store app is installed, but winget cannot reach the store: the network replaces the store's "
+        allow = bootstrap.elevated(["reg", "add", APPINSTALLER_POLICY, "/v",
+                                    "EnableBypassCertificatePinningForMicrosoftStore",
+                                    "/t", "REG_DWORD", "/d", "1", "/f"], "Let winget reach the Microsoft Store on this network")
+        allow.opt_in = PINNING_WARNING
+        return Setup("msstore", [allow, update], [
+            "The Microsoft Store app is installed, but winget cannot reach the store: the network replaces the store's "
             f"security certificate (error {MSSTORE_PINNING}), as networks that inspect encrypted traffic do.",
-            "Fix: turn on Microsoft's policy EnableBypassCertificatePinningForMicrosoftStore. winget then accepts "
-            "the certificate this network presents. Windows asks for administrator permission."])
+            "Possible fix: Microsoft's policy EnableBypassCertificatePinningForMicrosoftStore. You are asked to type "
+            "yes before it is set; --yes does not answer this. Windows then asks for administrator permission."])
+    if problem in ("source-missing", "agreements"):
+        return Setup("msstore", [bootstrap.elevated(["winget", "source", "reset", "--force"], "winget source reset"),
+                                 update], [msstore.WHY[problem][0] + ".", msstore.WHY[problem][1]])
     if problem:
         return Setup("msstore", [bootstrap.elevated(["winget", "source", "reset", "--force"], "winget source reset")],
                      [f"winget cannot reach the Microsoft Store: {problem}", "Resetting winget's sources usually helps."])
@@ -253,7 +268,7 @@ def recipe(source: str, which=shutil.which) -> Setup:
                   'cd "$d/paru-bin"; ${PAGER:-less} PKGBUILD; makepkg -si')
         return Setup(source, [
             Step(["pacman", "-S", "--needed", "base-devel", "git"], root=True, interactive=True),
-            Step(["bash", "-c", script], interactive=True),
+            Step(["bash", "-c", script], interactive=True, expect=("package", "pacman", "paru-bin")),
         ], ["Installs the paru helper from the AUR. Its PKGBUILD is shown before it is built."])
 
     if source == "nix":
@@ -262,7 +277,7 @@ def recipe(source: str, which=shutil.which) -> Setup:
                                   Step(["systemctl", "enable", "--now", "nix-daemon"], root=True)],
                          ["Add yourself to the 'nix-users' group, then log in again."])
         script = f"curl -fsSL {NIX_INSTALLER} | sh -s -- --daemon"
-        return Setup(source, [Step(["sh", "-c", script], interactive=True)],
+        return Setup(source, [Step(["sh", "-c", script], interactive=True, expect=("executable", "nix"))],
                      [f"Runs the official Nix installer from {NIX_INSTALLER}."])
 
     if source == "brew" and sys.platform.startswith("linux"):
@@ -273,7 +288,7 @@ def recipe(source: str, which=shutil.which) -> Setup:
         # The installer refuses to start without sudo access it can use without asking (NONINTERACTIVE): so the password
         # is asked here, once, and sudo remembers it for the installer that runs right after.
         script = f'sudo -v && NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL {BREW_INSTALLER})"'
-        return Setup(source, [Step(["sh", "-c", script], interactive=True)],
+        return Setup(source, [Step(["sh", "-c", script], interactive=True, expect=("executable", "brew"))],
                      [f"Runs the official Homebrew installer from {BREW_INSTALLER}.",
                       "It asks for your password once. Afterwards add Homebrew to your shell as the installer says."])
     if source == "brew":

@@ -69,8 +69,12 @@ def elevated(argv: list[str], label: str) -> Step:
     script = (f"try {{ $p = Start-Process -FilePath {_ps_quote(argv[0])} -ArgumentList {args} -Verb RunAs -Wait "
               "-PassThru -ErrorAction Stop } catch { Write-Host 'Administrator permission was not given.'; exit 1223 }; "
               "exit $p.ExitCode")
-    return Step([*POWERSHELL, script], root=False, label=label + " (as administrator)")
+    return Step([*POWERSHELL, script], root=False, label=label + " (as administrator)", effective=list(argv))
 
+
+# App Installer ships with Windows: often it is only unregistered for this user.
+WINGET_REGISTER = ("$ErrorActionPreference = 'Stop'; "
+                   "Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe")
 
 # Microsoft's own way to install or repair winget for this user, with its dependencies
 # (VCLibs, UI.Xaml), which a bare Add-AppxPackage of the bundle lacks on a fresh Windows 10.
@@ -116,16 +120,18 @@ def recipe(target: str, present: set[str]) -> Recipe | None:
 
     via_backend, via_argv, via_text = via
     description = [f"{target} is not installed."]
+    attempts = [source, *extra]
     if via_backend in present:
-        first = Step(via_argv, root=False, label=via_text, fallback=[source, *extra])
-        description.append(f"Try: {via_text} (through {via_backend}).")
-        description.append(f"If that fails: {source.label}.")
-        description += [f"If that fails too: {s.label}." for s in extra]
-        return Recipe(target, [first], description)
-    description.append(f"Install it: {source.label}.")
-    description += [f"If that fails: {s.label}." for s in extra]
-    source.fallback = list(extra)
-    return Recipe(target, [source], description)
+        attempts.insert(0, Step(via_argv, root=False, label=via_text, provider=via_backend))
+    if target == "winget":
+        attempts.insert(0, _powershell(WINGET_REGISTER, "register the App Installer that Windows already has"))
+    for step in attempts:
+        step.expect = ("executable", target)
+    first = attempts[0]
+    first.fallback = attempts[1:]
+    description.append(f"Install it: {first.label}.")
+    description += [f"If that fails: {s.label}." for s in first.fallback]
+    return Recipe(target, [first], description)
 
 
 def describe_steps(steps: list[Step]) -> list[str]:

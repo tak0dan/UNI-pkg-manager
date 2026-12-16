@@ -53,6 +53,16 @@ class Step:
     fallback: list["Step"] = field(default_factory=list)
     # Non-zero exit codes that still mean the step's goal is met.
     ok_codes: tuple[int, ...] = ()
+    # What checked.py must find afterwards, when the command itself does not say it.
+    expect: tuple = ()
+    # The command inside a wrapper (an elevated PowerShell start), which is what gets checked.
+    effective: list[str] = field(default_factory=list)
+    # May be left out without failing the run.
+    optional: bool = False
+    # A warning. The step runs only after an explicit "yes" to it, never because of --yes.
+    opt_in: str = ""
+    # A provider that failed in a run is not tried again in it.
+    provider: str = ""
 
     def result(self, rc: int) -> int:
         return 0 if rc in self.ok_codes else rc
@@ -67,6 +77,10 @@ def resolve_argv(argv: list[str]) -> list[str]:
     if sys.platform != "win32" or not argv:
         return argv
     found = shutil.which(argv[0])
+    if not found and argv[0] == "winget":
+        from . import msstore
+
+        found = msstore.winget_path()
     return [found, *argv[1:]] if found else argv
 
 
@@ -681,8 +695,16 @@ class WingetBackend(Backend):
 
     source_name = "winget"  # winget's own repository; "msstore" is the Microsoft Store
 
+    def available(self):
+        if detect.os_platform() == "win32":
+            from . import msstore
+
+            return msstore.winget_path() is not None
+        return super().available()
+
     def _rows(self, term: str) -> list[dict]:
-        _, out = run(["winget", "search", term, "--source", self.source_name, "--accept-source-agreements"])
+        _, out = run(["winget", "search", term, "--source", self.source_name, "--accept-source-agreements",
+                      "--disable-interactivity"])
         return _parse_winget_table(out)
 
     def query(self, name):
@@ -696,7 +718,8 @@ class WingetBackend(Backend):
         return [Candidate(self.id, r["Id"], r.get("Version", ""), r.get("Name", "")) for r in self._rows(term)]
 
     def installed(self, ref):
-        rc, out = run(["winget", "list", "--id", ref, "--exact", "--accept-source-agreements"])
+        rc, out = run(["winget", "list", "--id", ref, "--exact", "--accept-source-agreements",
+                       "--disable-interactivity"])
         return rc == 0 and ref.lower() in out.lower()
 
     def install(self, cands, yes):
@@ -704,13 +727,15 @@ class WingetBackend(Backend):
         for c in cands:
             version = ["--version", c.pin] if c.pin else []
             steps.append(Step(["winget", "install", "--id", c.ref, "--exact", *version, "--source", self.source_name,
-                               "--silent", "--accept-package-agreements", "--accept-source-agreements"],
+                               "--silent", "--accept-package-agreements", "--accept-source-agreements",
+                               "--disable-interactivity"],
                               ok_codes=WINGET_NOTHING_TO_DO))
         return steps
 
     def remove(self, cands, yes, flags=frozenset()):
         return [Step(["winget", "uninstall", "--id", c.ref, "--exact",
-                      *(["--version", c.pin] if c.pin else []), "--silent"]) for c in cands]
+                      *(["--version", c.pin] if c.pin else []), "--silent",
+                      "--disable-interactivity"]) for c in cands]
 
 
 class MsStoreBackend(WingetBackend):
@@ -719,6 +744,14 @@ class MsStoreBackend(WingetBackend):
     id = "msstore"
     native = False
     source_name = "msstore"
+
+    def available(self):
+        """On Windows: only when the Store really answers through winget (see msstore.py)."""
+        if detect.os_platform() == "win32":
+            from . import msstore
+
+            return msstore.detect_msstore().ok
+        return super().available()
 
 
 def _parse_choco_limit_output(out: str) -> list[tuple[str, str]]:

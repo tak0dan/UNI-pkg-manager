@@ -26,3 +26,9 @@ Tests: a fake world where a step "succeeds" but the double-check fails (run stop
 Bootstrap detail kept from the discussion: on Arch build yay/paru as an unprivileged user with makepkg and install the resulting package with pacman (never copy a binary to /usr/bin), then verify; on Windows repair App Installer via the supported route (Add-AppxPackage -RegisterByFamilyName) before trying another provider; npm/pnpm global vs project and pip only into a chosen virtual environment (never the system interpreter) stay as they are; structured argv only, no shell strings.
 
 When done: tick items here, write `docs/ADAPTATION.md` (what exists, what was added, what is left), commit and push as tak0dan, and report what could not be verified. The owner has authorized the 0.8.8 AUR publication recorded above.
+
+### Status 2026-12-16 (branch work/132-store-uni, not pushed or released)
+- [x] A: `detect_msstore()`, detection, sources pages (`uni sources`, menu, Sunshine Store), setup; tests with fake winget/PowerShell.
+- [ ] A: verify in a Windows 11 VM (search, install, list, uninstall of a small Store app via UNI and the Store).
+- [x] B: double check, undo script, bounded fallback, opt-in; fake-world tests. See `docs/ADAPTATION.md`.
+- [ ] B: run the Windows paths (`.ps1` undo, App Installer registration, registry check) on real Windows.

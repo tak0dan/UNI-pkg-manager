@@ -131,8 +131,9 @@ class SetupTests(unittest.TestCase):
         with mock.patch("sys.platform", "win32"):
             with mock.patch.object(sources_setup, "msstore_problem", return_value="no-winget"):
                 setup = sources_setup.recipe("msstore", only())
-            self.assertIn("Repair-WinGetPackageManager", " ".join(setup.steps[0].argv))
-            self.assertEqual(len(setup.steps[0].fallback), 1)          # the bare bundle, when the gallery fails
+            self.assertIn("-RegisterByFamilyName", " ".join(setup.steps[0].argv))     # the supported repair first
+            self.assertIn("Repair-WinGetPackageManager", " ".join(setup.steps[0].fallback[0].argv))
+            self.assertEqual(len(setup.steps[0].fallback), 2)          # then the bare bundle, when the gallery fails
             with mock.patch.object(sources_setup, "msstore_problem", return_value="pinning"):
                 setup = sources_setup.recipe("msstore", only("winget"))
             self.assertIn("EnableBypassCertificatePinningForMicrosoftStore", " ".join(setup.steps[0].argv))
@@ -147,7 +148,8 @@ class SetupTests(unittest.TestCase):
                 self.assertEqual(sources_setup.msstore_problem(only("winget")), "pinning")
             with mock.patch.object(backends, "run", return_value=(0x8A150014, "No package found matching input criteria.")):
                 self.assertEqual(sources_setup.msstore_problem(only("winget")), "")
-            self.assertEqual(sources_setup.msstore_problem(only()), "no-winget")
+            with mock.patch.object(backends, "run", return_value=(127, "")):
+                self.assertEqual(sources_setup.msstore_problem(only()), "no-winget")
 
     def test_snap_on_arch_needs_an_aur_helper(self):
         with mock.patch("sys.platform", "linux"):

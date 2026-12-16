@@ -6,7 +6,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from . import backends, config, configfile, detect, migrate, scan, sources_setup, update
+from . import backends, config, configfile, detect, migrate, msstore, scan, sources_setup, update
 from .names import foreign_manager
 from .queue import Queue, compose
 from .render import record
@@ -100,6 +100,8 @@ class Menu:
                     on = cfg["sources"]["native"]["enabled"]
                 have = sources_setup.installed(source)
                 state = "" if have else "  (not installed)"
+                if source == "msstore" and not have and sys.platform == "win32":
+                    state = f"  ({msstore.detect_msstore().reason})"
                 d.items.append(Item(source, DESCRIPTIONS[source] + state, bool(on and have)))
             d.button = None
             action, key = self.ask(d)

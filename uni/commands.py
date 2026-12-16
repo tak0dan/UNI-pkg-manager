@@ -12,11 +12,12 @@ from .queue import Action, Queue
 from .transaction import execute
 from .render import emit_json, warn
 
-NAMES = ("options", "scan", "update", "upgrade", "enable", "disable", "queue", "migrate")
+NAMES = ("options", "scan", "sources", "update", "upgrade", "enable", "disable", "queue", "migrate")
 
 HELP = """maintenance commands:
   uni options                      settings and tasks in a full-screen menu
   uni scan [--write]               detect package managers (--write ranks them; winget first on Windows)
+  uni sources                      which sources work here, and why one does not
   uni update [SOURCE...] [-y] [--dry-run]
   uni enable SOURCE [-y] [--dry-run]    set up and switch on flatpak, snap, ...
   uni disable SOURCE
@@ -34,6 +35,7 @@ def _parser(prog: str) -> argparse.ArgumentParser:
         s.add_argument("--dry-run", action="store_true")
 
     sub.add_parser("options")
+    sub.add_parser("sources")
     s = sub.add_parser("scan")
     s.add_argument("--write", action="store_true")
     s.add_argument("--json", action="store_true")
@@ -168,6 +170,10 @@ def main(argv: list[str], cfg: dict, ctx: resolver.Context, config_path: Path | 
     try:
         if command == "options":
             return menu.run(config_path)
+        if command == "sources":
+            for source in sources_setup.toggles():
+                print("\n".join(sources_setup.describe(source, cfg)))
+            return 0
         if command == "scan":
             result = scan.scan(cfg)
             if args.json:
