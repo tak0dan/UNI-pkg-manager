@@ -257,7 +257,7 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 ## Development
 
 ```
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -t . -v
 ```
 
 Tests cover the frontends, resolver ranking and ties, the safety guard, backend parsers
