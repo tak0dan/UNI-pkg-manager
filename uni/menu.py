@@ -264,6 +264,11 @@ def enable_source(source: str, setup, cfg: dict, config_path: Path | None = None
     """Run a setup recipe and switch the source on only when every step worked."""
     rc = execute(setup.steps, {**cfg, "safety": {**cfg["safety"], "snapper": False}},
                  dry_run=False, label=f"enable {source}")
+    if rc == 0 and source == "msstore" and sys.platform == "win32":
+        status = msstore.detect_msstore(fresh=True)      # its steps only show that winget is in order
+        if not status.ok:
+            print(f"error: the Microsoft Store still cannot be reached: {status.reason}\n{status.fix}")
+            rc = 1
     if rc == 0:
         configfile.set_source(source, enabled=True, path=config_path)
     record({"type": "transaction", "op": "enable", "syntax": "uni", "resolved": [source], "rc": rc})

@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from uni import backends, bootstrap, checked, config, msstore, sources_setup, transaction
+from uni import backends, bootstrap, checked, config, menu, msstore, sources_setup, transaction
 from uni.backends import Step
 
 CFG = copy.deepcopy(config.DEFAULTS)
@@ -306,6 +306,121 @@ class Probe(unittest.TestCase):
         self.assertIn("RegisterByFamilyName", step.argv[-1])
         self.assertEqual(step.fallback[0].argv[0], "choco")
         self.assertEqual(step.expect, ("executable", "winget"))
+
+class ReviewFindings(Case):
+    """Ways the checks and the undo script were broken in review."""
+
+    def test_a_held_apt_package_is_installed(self):
+        with mock.patch.object(checked, "query", return_value=(0, "hold ok installed")):
+            self.assertIs(checked.apt_has("x", []), True)
+        with mock.patch.object(backends, "run", return_value=(0, "hold ok installed")):
+            self.assertTrue(backends.AptBackend().installed("x"))
+        with mock.patch.object(checked, "query", return_value=(0, "deinstall ok config-files")):
+            self.assertIs(checked.apt_has("x", []), False)
+
+    def test_an_undo_script_that_cannot_be_written_does_not_crash_the_run(self):
+        m = self.machine()
+        with mock.patch.object(checked.Run, "_write", side_effect=NotADirectoryError("state")):
+            rc, run, said = self.go([Step(["pacman", "-S", "a"], True)])
+        self.assertEqual((rc, m.installed), (0, {"a"}))
+        self.assertIsNone(run.path)
+        self.assertIn("no undo script: state", "\n".join(said))
+
+    def test_what_cannot_be_asked_about_by_name_is_not_checked(self):
+        for argv in (["dnf", "group", "install", "gnome"], ["dnf", "module", "install", "nodejs:18"],
+                     ["zypper", "install", "-t", "pattern", "devel_basis"],
+                     ["zypper", "install", "--type", "pattern", "devel_basis"],
+                     ["flatpak", "install", "-y", "https://x/a.flatpakref"], ["snap", "install", "./x.snap"],
+                     ["brew", "install", "./f.rb"], ["scoop", "install", "extras/vlc"]):
+            self.assertEqual(checked.effects(argv), [], argv)
+        self.assertTrue(checked.effects(["flatpak", "install", "flathub", "app/o.A/x86_64/stable"]))
+
+    def test_enable_without_now_does_not_ask_for_a_running_unit(self):
+        self.machine()
+        with mock.patch.object(checked, "query", lambda argv, timeout=60: (0 if "is-enabled" in argv else 3, "")):
+            effect = checked.effects(["systemctl", "enable", "foo"])[0]
+            self.assertTrue(effect.done(effect.observe()))
+        self.assertEqual(effect.inverse((False, False)), [["systemctl", "disable", "foo"]])
+
+    def test_a_step_that_changed_nothing_leaves_no_live_undo(self):
+        m = self.machine()
+        with mock.patch.object(transaction.subprocess, "run", lambda argv, **kw: subprocess.CompletedProcess(argv, 1)):
+            rc, run, _ = self.go([Step(["pacman", "-S", "a"], True)])
+        self.assertEqual(rc, 1)
+        self.assertNotIn("pacman -R", run.path.read_text())
+        self.assertIn("changed nothing", run.path.read_text())
+
+    def test_a_name_cannot_leave_its_comment(self):
+        self.machine(installed={"x\ntouch PWNED"})
+        run = checked.Run()
+        run.before(["pacman", "-S", "x\ntouch PWNED"])
+        self.assertFalse([l for l in run.path.read_text().splitlines() if l.startswith("touch")])
+
+    def test_windows_quoting_of_the_undo_script(self):
+        with mock.patch.object(checked, "windows", return_value=True):
+            self.assertIn("O\u2019\u2019B", checked._render(["x", "O\u2019B"], False))
+            line = checked._render(["reg", "add", "a b"], True)
+        self.assertIn("'add','\"a b\"'", line)
+
+    def test_flatpak_removal_is_undone_from_the_same_remote_and_scope(self):
+        with mock.patch.object(checked, "query", return_value=(0, "fedora\n")):
+            effect = checked.effects(["flatpak", "uninstall", "--user", "-y", "o.A"])[0]
+            before = effect.observe()
+        self.assertEqual(effect.inverse(before), [["flatpak", "install", "--user", "-y", "fedora", "o.A"]])
+        self.assertIsInstance(effect.inverse(False), str)
+
+    def test_chocolatey_2_has_no_local_only(self):
+        def query(argv, timeout=60):
+            return (1, "Invalid argument --local-only") if "--local-only" in argv else (0, "vlc|3.0\n")
+        with mock.patch.object(checked, "query", query):
+            self.assertIs(checked.choco_has("vlc", []), True)
+
+    def test_a_bootstrap_step_run_alone_still_sees_a_bad_checksum(self):
+        self.machine()
+        run = checked.Run()
+        with mock.patch.object(transaction, "_watched", return_value=(1, "checksum verification failed")):
+            transaction.execute([Step(["a"])], CFG, False, "t", echo=lambda _: None, run=run, watch=True)
+        self.assertTrue(run.integrity)
+
+
+class ReviewStore(Probe):
+    def recipe(self, code, evidence="why"):
+        with mock.patch.object(msstore, "detect_msstore", return_value=msstore.Status(code, evidence)):
+            return sources_setup.recipe("msstore", Winget().which)
+
+    def test_an_outage_never_resets_the_sources(self):
+        self.assertFalse(self.recipe("network").steps)
+        self.assertTrue(self.recipe("network").manual)
+        self.assertNotIn("reset", " ".join(" ".join(s.argv) for s in self.recipe("error").steps))
+
+    def test_the_elevated_reset_uses_winget_s_own_path(self):
+        with mock.patch.object(msstore, "winget_path", return_value=r"C:\apps\winget.exe"):
+            step = self.recipe("source-missing").steps[0]
+        self.assertIn(r"C:\apps\winget.exe", " ".join(step.argv))
+
+    def test_not_enabled_while_the_store_still_fails(self):
+        setup = sources_setup.Setup("msstore", [], [])
+        for code, want in (("network", 1), ("ok", 0)):
+            with mock.patch.object(msstore, "detect_msstore", return_value=msstore.Status(code)), \
+                    mock.patch.object(menu.configfile, "set_source") as enable, \
+                    mock.patch.object(menu, "record"), mock.patch("builtins.print"):
+                self.assertEqual(menu.enable_source("msstore", setup, CFG), want)
+                self.assertEqual(enable.called, want == 0)
+
+    def test_a_bad_answer_is_kept_for_a_short_while(self):
+        fake = Winget(search=(1, "0x80072ee7"))
+        with mock.patch.object(msstore.shutil, "which", fake.which), mock.patch.object(msstore, "_run", fake.run):
+            msstore.detect_msstore()
+            msstore._memory.clear()                     # the next program
+            with mock.patch.object(msstore, "_probe", side_effect=AssertionError("asked again")):
+                self.assertEqual(msstore.detect_msstore().code, "network")
+
+    def test_the_pinning_question_says_where_it_can_be_answered(self):
+        said = []
+        with mock.patch("sys.stdin.isatty", return_value=False):
+            self.assertFalse(transaction.confirm_risk("x", echo=said.append))
+        self.assertIn("uni enable msstore", msstore.WHY["pinning"][1])
+        self.assertIn("in a terminal", said[-1])
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ Bootstrapping downloads and runs installers, so it always asks first (or needs
 
 from __future__ import annotations
 
+import re
 import sys
 from dataclasses import dataclass
 
@@ -59,7 +60,7 @@ def _powershell(script: str, label: str) -> Step:
 
 
 def _ps_quote(text: str) -> str:
-    return "'" + text.replace("'", "''") + "'"
+    return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", text) + "'"      # PowerShell's quotes
 
 
 def elevated(argv: list[str], label: str) -> Step:

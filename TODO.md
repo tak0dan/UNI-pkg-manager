@@ -27,7 +27,7 @@ Bootstrap detail kept from the discussion: on Arch build yay/paru as an unprivil
 
 When done: tick items here, write `docs/ADAPTATION.md` (what exists, what was added, what is left), commit and push as tak0dan, and report what could not be verified. The owner has authorized the 0.8.8 AUR publication recorded above.
 
-### Status 2026-12-16 (branch work/132-store-uni, not pushed or released)
+### Status 2026-12-17 (merged; UNI 0.8.9 tagged, packages not published)
 - [x] A: `detect_msstore()`, detection, sources pages (`uni sources`, menu, Sunshine Store), setup; tests with fake winget/PowerShell.
 - [ ] A: verify in a Windows 11 VM (search, install, list, uninstall of a small Store app via UNI and the Store).
 - [x] B: double check, undo script, bounded fallback, opt-in; fake-world tests. See `docs/ADAPTATION.md`.

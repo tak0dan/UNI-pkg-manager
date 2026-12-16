@@ -18,7 +18,9 @@ fallbacks, the `msstore` backend, the privileged helper.
 3. **Bounded fallback**: at most 4 attempts, a failed provider is not retried in the run, and nothing
    else is tried after a signature or checksum failure.
 4. **Opt-in**: the certificate pinning bypass for the Microsoft Store needs a typed `yes`; `--yes`
-   does not give it, and front ends that cannot ask skip it.
+   does not give it, and front ends that cannot ask skip it (run `uni enable msstore` in a terminal).
+5. A step that failed and changed nothing keeps no live undo. A network outage never resets winget's
+   sources, and `msstore` is enabled only when the Store then answers.
 - `uni/msstore.py`: `detect_msstore()` returns ok / no-winget / app-missing / source-missing /
   agreements / pinning / network / error with the evidence line. It decides whether the `msstore`
   backend is available and is shown by `uni sources`, the sources menu and Sunshine Store.
@@ -36,4 +38,4 @@ enable`, `reg add`, winget sources, and recipes that name what they install.
 - Not verified (reported as such): upgrades, AppImage, nix, widget programs on Windows, raw commands.
 - Undo does not remove dependencies a step pulled in, and reinstalls the current version, not the old one.
 - Pinned versions are checked for presence only.
-- Sunshine Store needs a UNI release with `uni.checked`; with 0.8.8 it behaves as before.
+- Sunshine Store checks steps with UNI 0.8.9 or newer; with 0.8.8 it behaves as before.

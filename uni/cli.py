@@ -187,7 +187,8 @@ def _run_bootstrap(target: str, cfg: dict, yes: bool, present: set[str], dry_run
                 return EXIT_REFUSED
             # The attempt runs alone: its own fallback would otherwise run without a confirmation.
             alone = dataclasses.replace(attempt, fallback=[])
-            rc = execute([alone], quiet_cfg, dry_run=False, label=f"bootstrap {target}", run=run)
+            rc = execute([alone], quiet_cfg, dry_run=False, label=f"bootstrap {target}", run=run,
+                         watch=True)
             if rc == 0:
                 break
             warn(f"command failed (exit {rc})")

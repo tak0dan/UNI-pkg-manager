@@ -92,6 +92,7 @@ def confirm_risk(warning: str, echo=print) -> bool:
     """An explicit "yes" from a person at a terminal; anything else is a no."""
     echo("WARNING: " + warning)
     if not sys.stdin.isatty():
+        echo("Only a person in a terminal can answer this: run the same command in a terminal.")
         return False
     try:
         return input("Type yes to do this: ").strip().lower() == "yes"
@@ -111,11 +112,12 @@ def _watched(argv: list[str]) -> tuple[int, str]:
 
 
 def execute(steps: list[Step], cfg: dict, dry_run: bool, label: str, echo=print, run: Run | bool | None = None,
-            ask=confirm_risk) -> int:
+            ask=confirm_risk, watch: bool = False) -> int:
     """Plain runner: run (or with dry_run, print) the steps. Returns the first failing exit code.
 
     `run` collects the checks and the undo script; pass one to share it between calls (the caller
-    then prints its summary), or False for commands that change nothing."""
+    then prints its summary), or False for commands that change nothing. `watch` keeps the output to look
+    for a bad signature or checksum; on its own only a step with fallbacks does that."""
     for step in steps:
         check_safe(step)
 
@@ -166,7 +168,7 @@ def execute(steps: list[Step], cfg: dict, dry_run: bool, label: str, echo=print,
             output = ""
             argv = resolve_argv(_with_sudo(attempt.argv, attempt.root, sudo))
             try:
-                if run is not None and len(attempts) > 1 and not attempt.interactive:
+                if run is not None and (watch or len(attempts) > 1) and not attempt.interactive:
                     code, output = _watched(argv)
                 else:
                     code = subprocess.run(argv, check=False).returncode
@@ -182,6 +184,8 @@ def execute(steps: list[Step], cfg: dict, dry_run: bool, label: str, echo=print,
             if rc == 0:
                 break
             if run is not None:
+                if ticket is not None:
+                    run.unchanged(ticket)
                 run.broken_providers.add(provider_of(attempt))
                 if rc in INTEGRITY_CODES or INTEGRITY_TEXT.search(output):
                     run.integrity = True
@@ -283,6 +287,7 @@ async def arun(steps: list[Step], cfg: dict, label: str, emit: Callable[[str], N
                 rc = CHECK_FAILED
             else:
                 emit(f"command exited with status {rc}")
+            run.unchanged(ticket)
             run.broken_providers.add(provider_of(attempt))
             if rc in INTEGRITY_CODES or INTEGRITY_TEXT.search("\n".join(output)):
                 emit("error: a signature or checksum check failed; no other way is tried")

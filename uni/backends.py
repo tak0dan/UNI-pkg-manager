@@ -305,7 +305,7 @@ class AptBackend(Backend):
 
     def installed(self, ref):
         rc, out = run(["dpkg-query", "-W", "-f=${Status}", ref])
-        return rc == 0 and "install ok installed" in out
+        return rc == 0 and out.split()[-1:] == ["installed"]
 
     def install(self, cands, yes):
         return [Step(["apt", "install", *_yes("-y", yes), *[c.arg for c in cands]], True)]

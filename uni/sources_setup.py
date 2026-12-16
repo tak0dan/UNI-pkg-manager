@@ -120,7 +120,7 @@ def msstore_problem(which=shutil.which) -> str:
     status = msstore.detect_msstore(None if which is shutil.which else which, fresh=True)
     if status.ok:
         return ""
-    return status.evidence if status.code in ("error", "network") else status.code
+    return status.evidence if status.code == "error" else status.code
 
 
 def _msstore_recipe(which) -> Setup:
@@ -131,7 +131,10 @@ def _msstore_recipe(which) -> Setup:
                                              *plan.description], plan.manual)
     if problem == "app-missing":
         return Setup("msstore", [], [*msstore.WHY["app-missing"]], manual=True)
-    update = Step(["winget", "source", "update", "--name", "msstore", "--disable-interactivity"],
+    if problem == "network":
+        return Setup("msstore", [], [*msstore.WHY["network"]], manual=True)     # nothing here to repair
+    winget = msstore.winget_path(None if which is shutil.which else which) or "winget"          # elevated PowerShell may not have it on PATH
+    update = Step([winget, "source", "update", "--name", "msstore", "--disable-interactivity"],
                   label="winget source update")
     if problem == "pinning":
         allow = bootstrap.elevated(["reg", "add", APPINSTALLER_POLICY, "/v",
@@ -144,11 +147,12 @@ def _msstore_recipe(which) -> Setup:
             "Possible fix: Microsoft's policy EnableBypassCertificatePinningForMicrosoftStore. You are asked to type "
             "yes before it is set; --yes does not answer this. Windows then asks for administrator permission."])
     if problem in ("source-missing", "agreements"):
-        return Setup("msstore", [bootstrap.elevated(["winget", "source", "reset", "--force"], "winget source reset"),
-                                 update], [msstore.WHY[problem][0] + ".", msstore.WHY[problem][1]])
+        return Setup("msstore", [bootstrap.elevated([winget, "source", "reset", "--force"], "winget source reset"),
+                                 update], [msstore.WHY[problem][0] + ".", msstore.WHY[problem][1],
+                                           "The reset removes winget sources that you added yourself."])
     if problem:
-        return Setup("msstore", [bootstrap.elevated(["winget", "source", "reset", "--force"], "winget source reset")],
-                     [f"winget cannot reach the Microsoft Store: {problem}", "Resetting winget's sources usually helps."])
+        return Setup("msstore", [update], [f"winget cannot reach the Microsoft Store: {problem}",
+                                           msstore.WHY["error"][1]])
     return Setup("msstore", [], ["The Microsoft Store already works through winget."])
 
 

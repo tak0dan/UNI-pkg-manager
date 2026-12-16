@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import backends, config
+from .bootstrap import _ps_quote
 
 CHECK_FAILED = 1
 SKIPPED = 4
@@ -59,7 +60,7 @@ def pacman_has(name, pre):
 def apt_has(name, pre):
     rc, out = query([*pre, "dpkg-query", "-W", "-f=${Status}", name])
     if rc == 0:
-        return "install ok installed" in out
+        return out.split()[-1:] == ["installed"]      # "install ok", "hold ok", ...
     if rc != 1:
         return None
     return False if query([*pre, "apt-cache", "show", name])[0] == 0 else None      # a virtual name
@@ -83,7 +84,10 @@ def winget_has(name, pre):
 
 
 def choco_has(name, pre):
-    rc, out = query([*pre, "choco", "list", "--local-only", "--exact", "--limit-output", name])
+    argv = [*pre, "choco", "list", "--exact", "--limit-output", name]
+    rc, out = query([*argv, "--local-only"])
+    if rc != 0:                      # Chocolatey 2 refuses the option: its list is always local
+        rc, out = query(argv)
     if rc != 0:
         return None
     return any(line.lower().startswith(name.lower() + "|") for line in out.splitlines())
@@ -175,6 +179,21 @@ def packages(manager, names, remove, pre=(), root=False) -> list[Effect]:
     return [_package(manager, n, remove, undo, pre, root) for n in names]
 
 
+def _flatpak_removal(ref: str, scope: list[str], pre, root: bool) -> Effect:
+    """Undone from the remote and into the scope it came from, so both are read before."""
+    def observe():
+        rc, out = query([*pre, "flatpak", "info", *scope, "--show-origin", ref])
+        return (out.strip() or None) if rc == 0 else False if rc == 1 else None
+
+    def inverse(before):
+        if before is None:
+            return f"flatpak: could not tell where {ref} came from; left alone"
+        if before is False:
+            return f"flatpak: {ref} was not installed before; left alone"
+        return [[*pre, "flatpak", "install", *scope, "-y", before, ref]]
+    return Effect(f"flatpak package {ref} is removed", observe, lambda now: now is False, inverse, root)
+
+
 VALUE_OPTIONS = ("--overwrite", "--ignore", "--ignoregroup", "--config", "--cachedir", "--assume-installed", "--arch",
                  "--repo", "--releasever", "--setopt", "--from", "--version", "--channel", "-t", "-o", "-c", "-x", "-r")
 # downloads only, pretends, or works on another root: the running system says nothing about these
@@ -200,7 +219,7 @@ def _plain(name: str) -> bool:
     return not (any(c in name for c in "/*?<>=") or name.endswith((".deb", ".rpm", "-", "+")) and name != "g++")
 
 
-def _service(unit: str, scope: list[str]) -> Effect:
+def _service(unit: str, scope: list[str], now_too: bool) -> Effect:
     def observe():
         enabled, active = (_flag_or_off(query(["systemctl", *scope, q, unit])[0]) for q in ("is-enabled", "is-active"))
         return None if enabled is None or active is None else (enabled, active)
@@ -209,9 +228,11 @@ def _service(unit: str, scope: list[str]) -> Effect:
         if before is None:
             return f"could not read the state of {unit}; left alone"
         out = [["systemctl", *scope, verb, unit] for verb, was in (("disable", before[0]), ("stop", before[1]))
-               if not was]
-        return out or f"{unit} was enabled and running before; left alone"
-    return Effect(f"{unit} is enabled and running", observe, lambda now: now == (True, True), inverse, not scope)
+               if not was and (now_too or verb == "disable")]
+        return out or f"{unit} was {state} before; left alone"
+    state = "enabled and running" if now_too else "enabled"
+    return Effect(f"{unit} is {state}", observe, lambda now: bool(now) and now[0] and (now[1] or not now_too),
+                  inverse, not scope)
 
 
 def _flag_or_off(rc: int) -> bool | None:
@@ -370,6 +391,9 @@ def effects(argv: list[str], root: bool = False) -> list[Effect]:
             return []
         if "-s" in args and manager == "apt" or "-d" in args and manager == "apt":
             return []
+        if manager == "dnf" and {"group", "module", "environment"} & set(args) or \
+                manager == "zypper" and any(a == "-t" or a.startswith("--type") for a in args):
+            return []
         names = _names(args[at + 1:])
         if manager == "flatpak" and args[at] == install:
             names = names[1:] if len(names) > 1 else names          # the first one is the remote
@@ -377,6 +401,12 @@ def effects(argv: list[str], root: bool = False) -> list[Effect]:
             names = [n.split("=")[0] for n in names]
         if manager in ("apt", "dnf", "zypper") and not all(map(_plain, names)):
             return []
+        if manager == "flatpak" and any("://" in n or n.endswith((".flatpak", ".flatpakref")) for n in names):
+            return []                   # a file or address (refs with "/" are fine)
+        if manager in ("snap", "brew", "scoop") and any("/" in n or "\\" in n for n in names):
+            return []
+        if manager == "flatpak" and args[at] in removes:
+            return [_flatpak_removal(n, [a for a in args if a in ("--user", "--system")], pre, root) for n in names]
         found = packages(manager, names, args[at] in removes, pre, root)
         return _over(found, args)
     if prog in ("xbps-install", "xbps-remove"):
@@ -392,7 +422,7 @@ def effects(argv: list[str], root: bool = False) -> list[Effect]:
         return [found] if found else []
     if prog == "systemctl" and "enable" in args:
         scope = ["--user"] if "--user" in args else []
-        return [_service(u, scope) for u in _names(args[args.index("enable") + 1:])]
+        return [_service(u, scope, "--now" in args) for u in _names(args[args.index("enable") + 1:])]
     if prog == "ln" and len(_names(args)) == 2:
         link = _names(args)[1]
         return [Effect(f"{link} exists", lambda: os.path.lexists(link), bool,
@@ -412,15 +442,12 @@ def expected(expect: tuple) -> Effect:
 
 # ------------------------------------------------------------------------------------ one run
 
-def _ps_quote(text: str) -> str:
-    return "'" + text.replace("'", "''") + "'"
-
-
 def _render(argv: list[str], root: bool) -> str:
     if not windows():
         return shlex.join((["sudo"] if root else []) + argv)
     if root:
-        args = ",".join(_ps_quote(a) for a in argv[1:]) or "@()"
+        # Start-Process joins the list without quoting: each element carries its own quotes
+        args = ",".join(_ps_quote(subprocess.list2cmdline([a])) for a in argv[1:]) or "@()"
         return f"Start-Process -FilePath {_ps_quote(argv[0])} -ArgumentList {args} -Verb RunAs -Wait"
     return "& " + " ".join(_ps_quote(a) for a in argv)
 
@@ -429,6 +456,8 @@ def _render(argv: list[str], root: bool) -> str:
 class Ticket:
     label: str
     effects: list[Effect]
+    states: list = field(default_factory=list)      # what was there before
+    block: str = ""                                 # this step's part of the undo script
 
 
 @dataclass
@@ -441,26 +470,43 @@ class Run:
     failed: list[str] = field(default_factory=list)
     broken_providers: set = field(default_factory=set)
     integrity: bool = False          # a signature or checksum failed: nothing else is tried
+    unwritable: str = ""             # why there is no (complete) undo script
 
     def before(self, argv: list[str], root: bool = False, expect: tuple = (), label: str = "") -> Ticket:
         """Looks at the system and writes the step's inverse, before the step runs."""
         label = label or shlex.join(argv)
-        lines, found = [], []
+        lines, found, states = [], [], []
         try:
             found = [expected(expect)] if expect else effects(argv, root)
         except (ValueError, KeyError, TypeError):
             found = []
         for effect in found:
             state = effect.observe()
+            states.append(state)
             back = effect.inverse(state)
             if isinstance(back, str):
-                lines.append("# " + back)
+                lines.append("# " + " ".join(back.split()))
             else:
                 lines += [_render(a, effect.root) for a in back]
         if not found:
             lines = ["# no automatic undo for this step"]
-        self._write(label, lines)
-        return Ticket(label, found)
+        block = f": {' '.join(label.split())[:200]}\n" + "\n".join(lines) + "\n"
+        try:
+            self._write(block)
+        except OSError as exc:       # a full or read-only disk must not stop the run, only be said
+            self.unwritable = str(exc)
+        return Ticket(label, found, states, block)
+
+    def unchanged(self, ticket: Ticket) -> None:
+        """After a step failed: if nothing changed, its undo must not stay live."""
+        if not ticket.effects or any(s is None or e.observe() != s for e, s in zip(ticket.effects, ticket.states)):
+            return
+        note = ticket.block.split("\n", 1)[0] + "\n# the step failed and changed nothing; nothing to undo\n"
+        try:
+            text = self.path.read_text(encoding="utf-8-sig")
+            self._save(text.replace(ticket.block.rstrip("\n"), note.rstrip("\n"), 1))
+        except (OSError, AttributeError) as exc:
+            self.unwritable = str(exc)
 
     def after(self, ticket: Ticket) -> str:
         """"" when everything the step was meant to do is true; else what was expected."""
@@ -475,26 +521,32 @@ class Run:
                 return f"check failed after '{ticket.label}': expected that {effect.expected}"
         return ""
 
-    def _write(self, label: str, lines: list[str]) -> None:
+    def _write(self, block: str) -> None:
         ext = ".ps1" if windows() else ".sh"
         if self.path is None:
             folder = config.state_dir()
             stamp = time.strftime("%Y%m%d-%H%M%S")
-            self.path, n = folder / f"undo-{stamp}{ext}", 1
-            while self.path.exists():
+            path, n = folder / f"undo-{stamp}{ext}", 1
+            while path.exists():
                 n += 1
-                self.path = folder / f"undo-{stamp}-{n}{ext}"
+                path = folder / f"undo-{stamp}-{n}{ext}"
+        else:
+            path = self.path
         head = ([] if windows() else ["#!/bin/sh"]) + [
             "# Written by uni while it ran. Newest step first; it removes only what that run added."]
-        old = self.path.read_text(encoding="utf-8-sig").split("\n" + MARK)[1:] if self.path.exists() else []
-        block = f": {label.splitlines()[0][:200]}\n" + "\n".join(lines) + "\n"
+        old = path.read_text(encoding="utf-8-sig").split("\n" + MARK)[1:] if path.exists() else []
         text = "\n".join(head) + "\n" + "".join("\n" + MARK + b.rstrip("\n") + "\n" for b in [block, *old])
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        part = self.path.with_name(self.path.name + ".part")
+        self._save(text, path)
+        self.path = path             # only a script that exists is ever named
+
+    def _save(self, text: str, path: Path | None = None) -> None:
+        path = path or self.path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(path.name + ".part")
         # Windows PowerShell reads a file without a byte order mark in the system code page
         part.write_text(text, encoding="utf-8-sig" if windows() else "utf-8")
         part.chmod(0o700)
-        os.replace(part, self.path)
+        os.replace(part, path)
 
     def summary(self, rc: int) -> list[str]:
         out = []
@@ -506,6 +558,9 @@ class Run:
             out.append("complete: every step was checked")
         if self.path:
             out.append(f"undo script: {self.path}")
+        if self.unwritable:
+            out.append(f"no undo script: {self.unwritable}" if not self.path else
+                       f"the undo script is incomplete: {self.unwritable}")
         return out
 
 
@@ -530,6 +585,8 @@ def main(argv: list[str] | None = None) -> int:
         return 127
     ok = rc == 0 or rc in args.ok
     problem = run.after(ticket) if ok else ""
+    if problem or not ok:
+        run.unchanged(ticket)
     for line in ([problem] if problem else []) + run.summary(CHECK_FAILED if problem or not ok else 0):
         print(line, flush=True)
     return CHECK_FAILED if problem else rc

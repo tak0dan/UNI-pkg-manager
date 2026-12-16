@@ -23,6 +23,7 @@ NO_PACKAGE = (0x8A150014, 0x8A150014 - (1 << 32))     # Windows reports the code
 PROBE_ID = "9WZDNCRFJ3TJ"
 FLAGS = ["--accept-source-agreements", "--disable-interactivity"]
 TTL = 3600
+BAD_TTL = 600            # a broken store would otherwise make every program wait for winget again
 
 WHY = {
     "ok": ("Works", ""),
@@ -33,9 +34,11 @@ WHY = {
     "source-missing": ("winget has no 'msstore' source", "Set up resets winget's sources."),
     "agreements": ("The store's source agreements are not accepted", "Set up resets winget's sources and accepts them."),
     "pinning": (f"This network blocks it (error {PINNING}, certificate check)",
-                "Set up can turn on Microsoft's certificate pinning bypass, after you confirm it."),
+                "Run 'uni enable msstore' in PowerShell: it turns on Microsoft's certificate pinning bypass "
+                "after you type yes."),
     "network": ("The store cannot be reached over the network", "Check the connection, proxy or firewall, then check again."),
-    "error": ("winget cannot reach the Microsoft Store", "Set up resets winget's sources, which usually helps."),
+    "error": ("winget cannot reach the Microsoft Store", "Set up updates the source. If that does not help, "
+              "'winget source reset --force' (it removes sources you added)."),
 }
 
 _memory: dict = {}
@@ -132,7 +135,7 @@ def forget() -> None:
 
 def detect_msstore(which=None, run=None, fresh: bool = False) -> Status:
     """The Store's status. Asking winget takes seconds, so the answer for this machine is kept for an
-    hour when it is good; a bad answer is only kept by the running program. `fresh` asks again."""
+    hour when it is good and for ten minutes when it is not. `fresh` asks again."""
     if sys.platform != "win32":
         return Status("not-windows")
     real = which is None and run is None
@@ -141,8 +144,8 @@ def detect_msstore(which=None, run=None, fresh: bool = False) -> Status:
             return _memory["status"]
         try:
             saved = json.loads(_cache_file().read_text(encoding="utf-8"))
-            if saved["code"] == "ok" and 0 <= time.time() - saved["at"] < TTL:
-                return Status("ok")
+            if saved["code"] in WHY and 0 <= time.time() - saved["at"] < (TTL if saved["code"] == "ok" else BAD_TTL):
+                return Status(saved["code"], saved.get("evidence", ""))
         except (OSError, ValueError, KeyError, TypeError):
             pass
     status = _probe(which or shutil.which, run or _run)
@@ -150,7 +153,7 @@ def detect_msstore(which=None, run=None, fresh: bool = False) -> Status:
         _memory["status"] = status
         try:
             _cache_file().parent.mkdir(parents=True, exist_ok=True)
-            _cache_file().write_text(json.dumps({"code": status.code, "at": time.time()}), encoding="utf-8")
+            _cache_file().write_text(json.dumps({"code": status.code, "evidence": status.evidence, "at": time.time()}), encoding="utf-8")
         except OSError:
             pass
     return status
